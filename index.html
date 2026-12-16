@@ -531,7 +531,7 @@
         <div class="flex items-center gap-2">
             <button onclick="openReviewModal('single', null, 'reviewOnly')" class="bg-indigo-600 text-white btn-fancy">✓ Review Kelulusan</button>
             <button onclick="savePDF()" class="bg-red-600 text-white btn-fancy">Save PDF</button>
-            <button onclick="openReviewModal('single', null, 'print')" class="bg-emerald-600 text-white btn-fancy">🖨 Cetak</button>
+            <button onclick="openLivePrintTab('single', null)" class="bg-emerald-600 text-white btn-fancy">🖨 Cetak & Review</button>
             <button onclick="openClassSelector()" class="bg-slate-800 text-white btn-fancy">Kelas</button>
         </div>
     </div>
@@ -1323,11 +1323,11 @@
                     <div style="width:50%;"><table class="raport-table"><thead><tr><th style="width:25px;">No</th><th>Materi</th><th style="width:35px;">Nil</th><th style="width:25px;">K</th></tr></thead><tbody>${renderTable(assess.slice(mid), mid + 1)}</tbody></table></div>
                 </div>
                 <div style="font-size:8px;font-weight:800;color:#94a3b8;text-transform:uppercase;margin-bottom:2px;z-index:20;">CATATAN GURU</div>
-                <div class="catatan-box">${escapeHtml(catatan)}</div>
+                <div class="catatan-box" data-catatan-box="${pInfo.idx}">${escapeHtml(catatan)}</div>
                 <div class="status-container" style="z-index:20;">
                     <div class="status-label">STATUS AKHIR:</div>
-                    <div class="status-box" style="background:${pInfo.status === 'LULUS' ? '#059669' : '#e11d48'} !important;">${escapeHtml(pInfo.status)}</div>
-                    ${promoHTML}
+                    <div class="status-box" data-status-box="${pInfo.idx}" style="background:${pInfo.status === 'LULUS' ? '#059669' : '#e11d48'} !important;">${escapeHtml(pInfo.status)}</div>
+                    <div data-promo-slot="${pInfo.idx}" style="display:inline-flex;align-items:center;">${promoHTML}</div>
                 </div>
                 <div style="text-align:center;font-size:10px;margin-top:5px;z-index:20;">Seruway, ${escapeHtml(getV(rowData, 'Tanggal Rapot', '-'))}</div>
                 <div class="signature-row" style="z-index:20;">
@@ -1529,6 +1529,27 @@
                 ? base.failReasons.map(rs => `<span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">${escapeHtml(rs)}</span>`).join('')
                 : `<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">Semua Syarat Tuntas</span>`;
 
+            // Ambil rincian nilai materi agar langsung terlihat saat review
+            const scoreList = [];
+            for (let ci = 22; ci <= 114; ci++) {
+                const sv = parseInt(base.rawData[ci], 10);
+                if (!isNaN(sv)) scoreList.push({ label: headers[ci] || `Materi ${ci}`, val: sv, ok: sv >= 80 });
+            }
+            const scoreChipsHtml = scoreList.length
+                ? `<details class="mt-2.5 group" ${base.remCount > 0 ? 'open' : ''}>
+                        <summary class="text-[11px] font-extrabold text-slate-600 cursor-pointer select-none hover:text-emerald-700">
+                            Lihat Rincian Nilai (${scoreList.length} materi${base.remCount > 0 ? ` • ${base.remCount} di bawah 80` : ''})
+                        </summary>
+                        <div class="mt-2 flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
+                            ${scoreList.map(sc => `
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold ${sc.ok ? 'bg-slate-50 border-slate-200 text-slate-700' : 'bg-rose-50 border-rose-300 text-rose-700'}">
+                                    <span>${escapeHtml(sc.label)}:</span>
+                                    <b class="${sc.ok ? 'text-emerald-700' : 'text-rose-700'}">${sc.val}</b>
+                                </span>`).join('')}
+                        </div>
+                    </details>`
+                : '';
+
             const safeKeyAttr = encodeURIComponent(key);
 
             return `
@@ -1552,6 +1573,7 @@
                         <div class="flex flex-wrap gap-1.5 mt-2">
                             ${reasonBadges}
                         </div>
+                        ${scoreChipsHtml}
                     </div>
 
                     <!-- Kontrol Status & Kenaikan Level -->
@@ -1802,21 +1824,117 @@
         executePrintRows(rowsToPrint);
     }
 
+    // Membuka tab baru cetak + review kelulusan secara langsung (nilai langsung tampak di lembar raport)
+    function openLivePrintTab(mode, targetParam = null) {
+        const rows = resolveTargetRows(mode, targetParam);
+        if (!rows || rows.length === 0) {
+            showToast('Tidak ada data santri yang cocok untuk dicetak.', 'warning');
+            return;
+        }
+        let batchLabel = `${rows.length} Santri`;
+        if (mode === 'single') {
+            const st = processedData.find(p => p.idx === rows[0].globalIndex);
+            batchLabel = st ? `${st.name} (${st.rombel})` : 'Raport Satuan';
+        } else if (mode === 'class') {
+            batchLabel = `Kelas ${targetParam} • ${rows.length} Santri`;
+        } else if (mode === 'multi') {
+            batchLabel = `${(targetParam || []).length} Kelas Terpilih • ${rows.length} Santri`;
+        } else if (mode === 'all') {
+            batchLabel = `Semua Kelas • ${rows.length} Santri`;
+        }
+        executePrintRows(rows, batchLabel);
+    }
+
+    // Sinkronisasi balik ketika guru mengubah kelulusan di tab baru cetak
+    window.syncOverridesFromPrintTab = function (updatedOverrides) {
+        if (updatedOverrides && typeof updatedOverrides === 'object') {
+            reviewOverrides = updatedOverrides;
+        } else {
+            reviewOverrides = loadOverrides();
+        }
+        updateOverrideBanner();
+        if (activeStudentData && !document.getElementById('reportContainer').classList.contains('hidden')) {
+            document.getElementById('reportWrapper').innerHTML = generateReportHTML(activeStudentData);
+            setTimeout(applyAutoFit, 50);
+        }
+        if (!document.getElementById('legerModal').classList.contains('hidden')) {
+            updateLegerTable();
+        }
+        if (!document.getElementById('statsModal').classList.contains('hidden')) {
+            updateStatsTable();
+            if (currentDetailRombel && !document.getElementById('statsDetailArea').classList.contains('hidden')) {
+                showClassDetail(currentDetailRombel);
+            }
+        }
+    };
+
     /* =====================================================================
-       FUNGSI CETAK & EXPORT PDF
+       FUNGSI CETAK & EXPORT PDF (TAB BARU DENGAN LIVE REVIEW KELULUSAN)
        ===================================================================== */
-    function executePrintRows(data) {
+    function executePrintRows(data, batchLabel = '') {
         if (!data || data.length === 0) {
             showToast('Tidak ada data yang cocok untuk dicetak.', 'warning');
             return;
         }
         const css = document.getElementById('main-report-styles').innerHTML;
-        const content = data.map(r => {
-            try { return generateReportHTML(r); }
-            catch (e) { console.error('Row render error:', e); return ''; }
+
+        // Bangun payload metadata + bundel (panel review + lembar raport A4) per santri
+        const studentMeta = [];
+        const bundlesHtml = data.map((r, i) => {
+            try {
+                const eff = getEffectiveInfo(r.globalIndex);
+                if (!eff) return '';
+                const { primary, extraLevels } = buildPromotionOptions(eff);
+                const saved = reviewOverrides[eff.key] || null;
+                const sheetCatatan = getV(r, 'Catatan Guru', '');
+                const hasSheetCatatan = Boolean(sheetCatatan && sheetCatatan !== '-');
+
+                const initialDraft = saved
+                    ? { ...saved }
+                    : {
+                        status: eff.autoStatus,
+                        promoMode: 'preset',
+                        promoLabel: eff.autoNextLevel,
+                        customText: '',
+                        showPromoBox: true,
+                        catatan: ''
+                    };
+
+                studentMeta.push({
+                    no: i + 1,
+                    idx: eff.idx,
+                    key: eff.key,
+                    name: eff.name,
+                    rombel: eff.rombel,
+                    tier: eff.tier,
+                    avg: eff.avg,
+                    remCount: eff.remCount,
+                    failReasons: eff.failReasons,
+                    autoStatus: eff.autoStatus,
+                    autoNextLevel: eff.autoNextLevel,
+                    defaultNaik: getDefaultPromotion(eff.tier, 'LULUS', eff.rombel),
+                    stayLevel: getStayLevelText(eff.tier, eff.rombel),
+                    stayRombel: getStayRombelText(eff.rombel),
+                    primary,
+                    extraLevels,
+                    hasSheetCatatan,
+                    sheetCatatan,
+                    draft: initialDraft
+                });
+
+                const reportHtml = generateReportHTML(r);
+                return `
+                <div class="student-print-bundle" id="bundle-${eff.idx}" data-idx="${eff.idx}">
+                    <div class="live-review-card no-print" id="revCard-${eff.idx}"></div>
+                    ${reportHtml}
+                </div>`;
+            } catch (e) {
+                console.error('Row render error:', e);
+                return '';
+            }
         }).filter(Boolean).join('');
 
-        if (!content) {
+        if (!bundlesHtml) {
             showToast('Gagal merender data raport santri.', 'error');
             return;
         }
@@ -1824,9 +1942,9 @@
         const win = window.open('', '_blank');
         if (!win) {
             // Fallback cetak langsung di halaman jika popup diblokir browser
-            showToast('Popup diblokir browser. Membuka dialog cetak langsung...', 'info');
+            showToast('Popup diblokir browser. Izinkan popup agar fitur Review di Tab Baru aktif. Membuka dialog cetak langsung...', 'warning');
             const fallback = document.getElementById('inlinePrintFallback');
-            fallback.innerHTML = content;
+            fallback.innerHTML = data.map(r => generateReportHTML(r)).join('');
             document.body.classList.add('inline-printing');
             setTimeout(() => {
                 window.print();
@@ -1838,13 +1956,699 @@
             return;
         }
 
-        const bar = `
-        <div style="position:fixed;top:12px;right:12px;display:flex;gap:8px;z-index:9999;" class="no-print">
-            <button onclick="window.print()" style="padding:10px 18px;border-radius:10px;background:#059669;color:white;font-weight:800;border:none;cursor:pointer;font-size:12px;box-shadow:0 6px 15px rgba(5,150,105,0.35);">🖨 Cetak Sekarang (${data.length})</button>
-            <button onclick="window.close()" style="padding:10px 16px;border-radius:10px;background:#475569;color:white;font-weight:800;border:none;cursor:pointer;font-size:12px;">✕ Tutup</button>
+        const safePayloadJson = JSON.stringify({
+            storageKey: STORAGE_KEY_OVERRIDES,
+            allOverrides: reviewOverrides,
+            students: studentMeta
+        }).replace(/</g, '\\u003c');
+
+        const printTabStyles = `
+            body {
+                background: #e2e8f0;
+                margin: 0;
+                padding: 0 0 50px 0;
+                font-family: 'Plus Jakarta Sans', sans-serif;
+            }
+            .live-toolbar {
+                position: sticky;
+                top: 0;
+                z-index: 9999;
+                background: rgba(15, 23, 42, 0.96);
+                backdrop-filter: blur(10px);
+                color: #fff;
+                padding: 12px 18px;
+                box-shadow: 0 10px 30px rgba(15, 23, 42, 0.35);
+                border-bottom: 1px solid rgba(255,255,255,0.1);
+            }
+            .live-toolbar-inner {
+                max-width: 1120px;
+                margin: 0 auto;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+            }
+            .tb-row {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+            }
+            .tb-title {
+                font-size: 14px;
+                font-weight: 800;
+                letter-spacing: 0.02em;
+                text-transform: uppercase;
+            }
+            .tb-sub {
+                font-size: 11px;
+                color: #94a3b8;
+                font-weight: 600;
+            }
+            .tb-stats {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                align-items: center;
+            }
+            .stat-pill {
+                font-size: 11px;
+                font-weight: 800;
+                padding: 4px 10px;
+                border-radius: 999px;
+                background: rgba(255,255,255,0.1);
+                color: #f8fafc;
+            }
+            .stat-pill.lulus { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; }
+            .stat-pill.rem { background: rgba(244, 63, 94, 0.22); color: #fda4af; }
+            .stat-pill.naik { background: rgba(14, 165, 233, 0.22); color: #7dd3fc; }
+            .stat-pill.tetap { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+            .tb-btn {
+                padding: 8px 14px;
+                border-radius: 10px;
+                font-weight: 800;
+                font-size: 11px;
+                border: none;
+                cursor: pointer;
+                text-transform: uppercase;
+                transition: transform 0.12s ease, filter 0.12s ease;
+            }
+            .tb-btn:hover { filter: brightness(1.08); }
+            .tb-btn:active { transform: scale(0.96); }
+            .tb-btn-print { background: #10b981; color: #fff; box-shadow: 0 6px 16px rgba(16,185,129,0.35); font-size: 12px; padding: 9px 18px; }
+            .tb-btn-close { background: #475569; color: #fff; }
+            .tb-btn-soft { background: rgba(255,255,255,0.12); color: #f8fafc; border: 1px solid rgba(255,255,255,0.15); }
+            .tb-input, .tb-select {
+                padding: 7px 11px;
+                border-radius: 10px;
+                border: 1px solid rgba(255,255,255,0.18);
+                background: rgba(255,255,255,0.1);
+                color: #fff;
+                font-size: 11px;
+                font-weight: 700;
+                outline: none;
+            }
+            .tb-input::placeholder { color: #cbd5e1; }
+            .tb-select option { color: #0f172a; background: #fff; }
+
+            .bundles-stage {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                padding: 20px 12px;
+                gap: 28px;
+            }
+            .student-print-bundle {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                width: 210mm;
+                max-width: 100%;
+                page-break-after: always;
+                break-after: page;
+            }
+            .student-print-bundle:last-child {
+                page-break-after: auto;
+                break-after: auto;
+            }
+            .student-print-bundle.filter-hidden {
+                display: none;
+            }
+
+            /* Panel Review Langsung di Atas Setiap Raport */
+            .live-review-card {
+                width: 210mm;
+                max-width: 100%;
+                background: #ffffff;
+                border: 2px solid #cbd5e1;
+                border-bottom: none;
+                border-radius: 14px 14px 0 0;
+                padding: 12px 16px;
+                box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.08);
+            }
+            .live-review-card.is-edited {
+                border-color: #6366f1;
+                background: #f5f7ff;
+            }
+            .rev-grid {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 12px;
+            }
+            .rev-info {
+                flex: 1;
+                min-width: 220px;
+            }
+            .rev-name-row {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+                margin-bottom: 4px;
+            }
+            .rev-no {
+                background: #0f172a;
+                color: #fff;
+                font-size: 10px;
+                font-weight: 900;
+                padding: 2px 7px;
+                border-radius: 6px;
+            }
+            .rev-name {
+                font-size: 13px;
+                font-weight: 900;
+                color: #0f172a;
+                text-transform: uppercase;
+            }
+            .rev-rombel {
+                background: #e2e8f0;
+                color: #334155;
+                font-size: 10px;
+                font-weight: 800;
+                padding: 2px 7px;
+                border-radius: 6px;
+            }
+            .rev-edited-tag {
+                background: #4f46e5;
+                color: #fff;
+                font-size: 9px;
+                font-weight: 900;
+                padding: 2px 7px;
+                border-radius: 6px;
+                text-transform: uppercase;
+            }
+            .rev-meta {
+                font-size: 11px;
+                color: #475569;
+                font-weight: 600;
+                margin-bottom: 5px;
+            }
+            .rev-reasons {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 4px;
+            }
+            .reason-chip {
+                font-size: 10px;
+                font-weight: 800;
+                padding: 2px 7px;
+                border-radius: 6px;
+            }
+            .reason-ok { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+            .reason-fail { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
+
+            .rev-controls {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: flex-start;
+                gap: 8px;
+            }
+            .ctrl-group {
+                display: flex;
+                flex-direction: column;
+                gap: 3px;
+            }
+            .ctrl-label {
+                font-size: 9px;
+                font-weight: 800;
+                color: #64748b;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+            }
+            .status-toggle {
+                display: inline-flex;
+                background: #e2e8f0;
+                padding: 2px;
+                border-radius: 9px;
+                gap: 2px;
+            }
+            .st-btn {
+                border: none;
+                padding: 6px 10px;
+                border-radius: 7px;
+                font-size: 10px;
+                font-weight: 900;
+                cursor: pointer;
+                background: transparent;
+                color: #475569;
+            }
+            .st-btn.active-lulus { background: #059669; color: #fff; box-shadow: 0 2px 6px rgba(5,150,105,0.35); }
+            .st-btn.active-rem { background: #e11d48; color: #fff; box-shadow: 0 2px 6px rgba(225,29,72,0.35); }
+            .promo-select {
+                padding: 6px 10px;
+                border-radius: 9px;
+                border: 1px solid #cbd5e1;
+                background: #fff;
+                font-size: 11px;
+                font-weight: 800;
+                color: #0f172a;
+                min-width: 245px;
+                outline: none;
+            }
+            .custom-promo-input {
+                margin-top: 4px;
+                padding: 5px 9px;
+                border-radius: 8px;
+                border: 1.5px solid #6366f1;
+                background: #fff;
+                font-size: 11px;
+                font-weight: 700;
+                color: #0f172a;
+                width: 100%;
+                outline: none;
+            }
+            .btn-reset-one {
+                margin-top: 15px;
+                padding: 6px 10px;
+                border-radius: 8px;
+                border: 1px solid #cbd5e1;
+                background: #fff;
+                color: #475569;
+                font-size: 10px;
+                font-weight: 800;
+                cursor: pointer;
+            }
+            .btn-reset-one:hover { background: #f1f5f9; }
+
+            .student-print-bundle .print-page {
+                box-shadow: 0 20px 40px rgba(15, 23, 42, 0.16);
+                border: 2px solid #cbd5e1;
+                border-top: 1px dashed #cbd5e1;
+                border-radius: 0 0 12px 12px;
+                margin: 0 !important;
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+
+            @media print {
+                body { background: white !important; padding: 0 !important; }
+                .no-print { display: none !important; }
+                .bundles-stage { padding: 0 !important; gap: 0 !important; display: block !important; }
+                .student-print-bundle {
+                    width: 210mm !important;
+                    display: block !important;
+                    page-break-after: always !important;
+                    break-after: page !important;
+                }
+                .student-print-bundle:last-child {
+                    page-break-after: auto !important;
+                    break-after: auto !important;
+                }
+                .student-print-bundle.filter-hidden {
+                    display: block !important;
+                }
+                .student-print-bundle .print-page {
+                    border: none !important;
+                    border-radius: 0 !important;
+                    box-shadow: none !important;
+                    margin: 0 !important;
+                    width: 210mm !important;
+                    min-height: 297mm !important;
+                }
+            }
+        `;
+
+        const liveScript = `
+            (function() {
+                const PAYLOAD = ${safePayloadJson};
+                const STORAGE_KEY = PAYLOAD.storageKey;
+                const allOverrides = Object.assign({}, PAYLOAD.allOverrides || {});
+                const students = PAYLOAD.students || [];
+                const studentByIdx = {};
+                students.forEach(s => { studentByIdx[s.idx] = s; });
+
+                function esc(str) {
+                    return String(str ?? '')
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;')
+                        .replace(/'/g, '&#39;');
+                }
+
+                function getDefaultPromoForStatus(st, status) {
+                    return status === 'LULUS' ? st.defaultNaik : st.stayLevel;
+                }
+
+                function isDifferentFromAuto(st) {
+                    const d = st.draft;
+                    if (d.status !== st.autoStatus) return true;
+                    if (!d.showPromoBox || d.promoMode === '__HIDE__') return true;
+                    if (d.promoMode === '__CUSTOM__') return true;
+                    if (d.promoLabel !== st.autoNextLevel) return true;
+                    return false;
+                }
+
+                function getEffectivePromoText(st) {
+                    const d = st.draft;
+                    if (!d.showPromoBox || d.promoMode === '__HIDE__') return '';
+                    if (d.promoMode === '__CUSTOM__') {
+                        return (d.customText || '').trim() || getDefaultPromoForStatus(st, d.status);
+                    }
+                    return d.promoLabel || getDefaultPromoForStatus(st, d.status);
+                }
+
+                function getBadgeStyle(status, promoText) {
+                    const lower = (promoText || '').toLowerCase();
+                    if (lower.startsWith('tetap')) {
+                        if (status === 'LULUS') {
+                            return { border: '#92400e', text: '#92400e', bg: '#fffbeb', sub: 'Penempatan Level' };
+                        }
+                        return { border: '#9f1239', text: '#9f1239', bg: '#fff1f2', sub: 'Kenaikan Level' };
+                    }
+                    if (status === 'LULUS' || lower.startsWith('naik') || lower.startsWith('lulus')) {
+                        return { border: '#065f46', text: '#065f46', bg: '#ecfdf5', sub: 'Kenaikan Level' };
+                    }
+                    return { border: '#9f1239', text: '#9f1239', bg: '#fff1f2', sub: 'Kenaikan Level' };
+                }
+
+                function persistOverrides() {
+                    students.forEach(st => {
+                        if (isDifferentFromAuto(st)) {
+                            allOverrides[st.key] = {
+                                status: st.draft.status,
+                                promoMode: st.draft.promoMode,
+                                promoLabel: st.draft.promoLabel,
+                                customText: st.draft.customText || '',
+                                showPromoBox: st.draft.showPromoBox,
+                                catatan: st.draft.catatan || ''
+                            };
+                        } else {
+                            delete allOverrides[st.key];
+                        }
+                    });
+                    try {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(allOverrides));
+                    } catch (e) {}
+                    try {
+                        if (window.opener && !window.opener.closed && typeof window.opener.syncOverridesFromPrintTab === 'function') {
+                            window.opener.syncOverridesFromPrintTab(allOverrides);
+                        }
+                    } catch (e) {}
+                }
+
+                function updateReportCardDOM(st) {
+                    const statusEl = document.querySelector('[data-status-box="' + st.idx + '"]');
+                    if (statusEl) {
+                        statusEl.textContent = st.draft.status;
+                        statusEl.style.setProperty('background', st.draft.status === 'LULUS' ? '#059669' : '#e11d48', 'important');
+                    }
+                    const promoSlot = document.querySelector('[data-promo-slot="' + st.idx + '"]');
+                    if (promoSlot) {
+                        const txt = getEffectivePromoText(st);
+                        if (txt) {
+                            const ps = getBadgeStyle(st.draft.status, txt);
+                            promoSlot.innerHTML =
+                                '<div class="promo-box" style="border:1.4px solid ' + ps.border + ';color:' + ps.text + ';background:' + ps.bg + ' !important;">' +
+                                    '<span style="font-size:6.5px;opacity:0.75;">' + ps.sub + '</span>' +
+                                    '<span>' + esc(txt) + '</span>' +
+                                '</div>';
+                        } else {
+                            promoSlot.innerHTML = '';
+                        }
+                    }
+                    // Jika tidak ada catatan khusus dari Google Sheets, sesuaikan catatan otomatis mengikuti status baru
+                    const catatanEl = document.querySelector('[data-catatan-box="' + st.idx + '"]');
+                    if (catatanEl && !st.hasSheetCatatan && !st.draft.catatan) {
+                        catatanEl.textContent = st.draft.status === 'LULUS'
+                            ? 'Masya Allah, tetap semangat menghafal ananda! Terus murajaah agar hafalan semakin mutqin.'
+                            : 'Ananda perlu meningkatkan murajaah di rumah. Fokus perbaiki tajwid pada materi yang belum tuntas. Semangat!';
+                    }
+                }
+
+                function renderReviewCard(st) {
+                    const card = document.getElementById('revCard-' + st.idx);
+                    if (!card) return;
+                    const edited = isDifferentFromAuto(st);
+                    card.className = 'live-review-card no-print' + (edited ? ' is-edited' : '');
+
+                    const presetSet = new Set([...st.primary.map(p => p.val), ...st.extraLevels]);
+                    let selectedVal = st.draft.promoLabel;
+                    if (!st.draft.showPromoBox || st.draft.promoMode === '__HIDE__') {
+                        selectedVal = '__HIDE__';
+                    } else if (st.draft.promoMode === '__CUSTOM__' || !presetSet.has(st.draft.promoLabel)) {
+                        selectedVal = '__CUSTOM__';
+                    }
+                    const isCustom = selectedVal === '__CUSTOM__';
+
+                    const reasonsHtml = st.failReasons.length
+                        ? st.failReasons.map(rs => '<span class="reason-chip reason-fail">' + esc(rs) + '</span>').join('')
+                        : '<span class="reason-chip reason-ok">Semua Syarat Tuntas</span>';
+
+                    card.innerHTML =
+                        '<div class="rev-grid">' +
+                            '<div class="rev-info">' +
+                                '<div class="rev-name-row">' +
+                                    '<span class="rev-no">#' + st.no + '</span>' +
+                                    '<span class="rev-name">' + esc(st.name) + '</span>' +
+                                    '<span class="rev-rombel">' + esc(st.rombel) + '</span>' +
+                                    (edited ? '<span class="rev-edited-tag">Diedit Guru</span>' : '') +
+                                '</div>' +
+                                '<div class="rev-meta">Rata-rata: <b>' + st.avg + '</b> &bull; Nilai &lt;80: <b style="color:' + (st.remCount > 0 ? '#e11d48' : '#059669') + '">' + st.remCount + '</b> &bull; Sistem: <b style="color:' + (st.autoStatus === 'LULUS' ? '#059669' : '#e11d48') + '">' + st.autoStatus + '</b></div>' +
+                                '<div class="rev-reasons">' + reasonsHtml + '</div>' +
+                            '</div>' +
+                            '<div class="rev-controls">' +
+                                '<div class="ctrl-group">' +
+                                    '<span class="ctrl-label">Status Kelulusan</span>' +
+                                    '<div class="status-toggle">' +
+                                        '<button type="button" class="st-btn ' + (st.draft.status === 'LULUS' ? 'active-lulus' : '') + '" onclick="window.__setStatus(' + st.idx + ', \\'LULUS\\')">LULUS</button>' +
+                                        '<button type="button" class="st-btn ' + (st.draft.status === 'REMEDIAL' ? 'active-rem' : '') + '" onclick="window.__setStatus(' + st.idx + ', \\'REMEDIAL\\')">REMEDIAL</button>' +
+                                    '</div>' +
+                                '</div>' +
+                                '<div class="ctrl-group">' +
+                                    '<span class="ctrl-label">Keputusan Naik Level / Tetap</span>' +
+                                    '<select class="promo-select" onchange="window.__setPromo(' + st.idx + ', this.value)">' +
+                                        '<optgroup label="Pilihan Utama Santri Ini">' +
+                                            st.primary.map(p => '<option value="' + esc(p.val) + '"' + (selectedVal === p.val ? ' selected' : '') + '>' + esc(p.label) + '</option>').join('') +
+                                        '</optgroup>' +
+                                        '<optgroup label="Pilihan Level Lainnya">' +
+                                            st.extraLevels.map(o => '<option value="' + esc(o) + '"' + (selectedVal === o ? ' selected' : '') + '>' + esc(o) + '</option>').join('') +
+                                        '</optgroup>' +
+                                        '<optgroup label="Opsi Khusus">' +
+                                            '<option value="__CUSTOM__"' + (selectedVal === '__CUSTOM__' ? ' selected' : '') + '>✎ Ketik Keterangan Sendiri...</option>' +
+                                            '<option value="__HIDE__"' + (selectedVal === '__HIDE__' ? ' selected' : '') + '>✕ Sembunyikan Box Kenaikan Level</option>' +
+                                        '</optgroup>' +
+                                    '</select>' +
+                                    (isCustom ? '<input type="text" class="custom-promo-input" value="' + esc(st.draft.customText || (st.draft.promoMode === '__CUSTOM__' ? '' : st.draft.promoLabel)) + '" placeholder="Ketik keterangan kenaikan / rombel..." oninput="window.__setCustom(' + st.idx + ', this.value)">' : '') +
+                                '</div>' +
+                                (edited ? '<button type="button" class="btn-reset-one" title="Kembalikan ke otomatis" onclick="window.__resetOne(' + st.idx + ')">↺ Reset</button>' : '') +
+                            '</div>' +
+                        '</div>';
+                }
+
+                function updateTopStats() {
+                    let lulus = 0, rem = 0, naik = 0, tetap = 0;
+                    students.forEach(st => {
+                        if (st.draft.status === 'LULUS') lulus++; else rem++;
+                        const txt = getEffectivePromoText(st).toLowerCase();
+                        if (txt) {
+                            if (txt.startsWith('tetap')) tetap++;
+                            else if (txt.startsWith('naik') || txt.startsWith('lulus')) naik++;
+                        }
+                    });
+                    document.getElementById('tbTotal').textContent = students.length;
+                    document.getElementById('tbLulus').textContent = lulus;
+                    document.getElementById('tbRem').textContent = rem;
+                    document.getElementById('tbNaik').textContent = naik;
+                    document.getElementById('tbTetap').textContent = tetap;
+                }
+
+                function applyFilter() {
+                    const q = (document.getElementById('tbSearch').value || '').toLowerCase().trim();
+                    const f = document.getElementById('tbFilter').value;
+                    let visibleCount = 0;
+                    students.forEach(st => {
+                        const b = document.getElementById('bundle-' + st.idx);
+                        if (!b) return;
+                        let show = true;
+                        if (q && !(st.name.toLowerCase().includes(q) || st.rombel.toLowerCase().includes(q))) show = false;
+                        if (f === 'LULUS' && st.draft.status !== 'LULUS') show = false;
+                        if (f === 'REMEDIAL' && st.draft.status !== 'REMEDIAL') show = false;
+                        if (f === 'EDITED' && !isDifferentFromAuto(st)) show = false;
+                        b.classList.toggle('filter-hidden', !show);
+                        if (show) visibleCount++;
+                    });
+                    const emptyEl = document.getElementById('tbEmptyFilter');
+                    if (emptyEl) emptyEl.style.display = visibleCount === 0 ? 'block' : 'none';
+                }
+
+                window.__setStatus = function(idx, newStatus) {
+                    const st = studentByIdx[idx];
+                    if (!st) return;
+                    st.draft.status = newStatus;
+                    if (st.draft.promoMode !== '__CUSTOM__' && st.draft.promoMode !== '__HIDE__') {
+                        st.draft.promoLabel = getDefaultPromoForStatus(st, newStatus);
+                    }
+                    renderReviewCard(st);
+                    updateReportCardDOM(st);
+                    updateTopStats();
+                    persistOverrides();
+                    applyFilter();
+                };
+
+                window.__setPromo = function(idx, val) {
+                    const st = studentByIdx[idx];
+                    if (!st) return;
+                    if (val === '__HIDE__') {
+                        st.draft.promoMode = '__HIDE__';
+                        st.draft.showPromoBox = false;
+                    } else if (val === '__CUSTOM__') {
+                        st.draft.promoMode = '__CUSTOM__';
+                        st.draft.showPromoBox = true;
+                        if (!st.draft.customText) st.draft.customText = st.draft.promoLabel || '';
+                    } else {
+                        st.draft.promoMode = 'preset';
+                        st.draft.promoLabel = val;
+                        st.draft.showPromoBox = true;
+                    }
+                    renderReviewCard(st);
+                    updateReportCardDOM(st);
+                    updateTopStats();
+                    persistOverrides();
+                };
+
+                window.__setCustom = function(idx, txt) {
+                    const st = studentByIdx[idx];
+                    if (!st) return;
+                    st.draft.promoMode = '__CUSTOM__';
+                    st.draft.customText = txt;
+                    st.draft.showPromoBox = true;
+                    updateReportCardDOM(st);
+                    updateTopStats();
+                    persistOverrides();
+                };
+
+                window.__resetOne = function(idx) {
+                    const st = studentByIdx[idx];
+                    if (!st) return;
+                    st.draft = {
+                        status: st.autoStatus,
+                        promoMode: 'preset',
+                        promoLabel: st.autoNextLevel,
+                        customText: '',
+                        showPromoBox: true,
+                        catatan: ''
+                    };
+                    renderReviewCard(st);
+                    updateReportCardDOM(st);
+                    updateTopStats();
+                    persistOverrides();
+                    applyFilter();
+                };
+
+                window.__bulkPromo = function(mode) {
+                    students.forEach(st => {
+                        st.draft.showPromoBox = true;
+                        st.draft.promoMode = 'preset';
+                        if (mode === 'auto') {
+                            st.draft.promoLabel = getDefaultPromoForStatus(st, st.draft.status);
+                        } else if (mode === 'stay_level') {
+                            st.draft.promoLabel = st.stayLevel;
+                        } else if (mode === 'stay_rombel') {
+                            st.draft.promoLabel = st.stayRombel;
+                        } else if (mode === 'reset_all') {
+                            st.draft = {
+                                status: st.autoStatus,
+                                promoMode: 'preset',
+                                promoLabel: st.autoNextLevel,
+                                customText: '',
+                                showPromoBox: true,
+                                catatan: ''
+                            };
+                        }
+                        renderReviewCard(st);
+                        updateReportCardDOM(st);
+                    });
+                    document.getElementById('tbTogglePromo').checked = true;
+                    updateTopStats();
+                    persistOverrides();
+                    applyFilter();
+                };
+
+                window.__toggleAllPromo = function(checked) {
+                    students.forEach(st => {
+                        st.draft.showPromoBox = checked;
+                        if (!checked) {
+                            st.draft.promoMode = '__HIDE__';
+                        } else if (st.draft.promoMode === '__HIDE__') {
+                            st.draft.promoMode = 'preset';
+                            if (!st.draft.promoLabel) st.draft.promoLabel = getDefaultPromoForStatus(st, st.draft.status);
+                        }
+                        renderReviewCard(st);
+                        updateReportCardDOM(st);
+                    });
+                    updateTopStats();
+                    persistOverrides();
+                };
+
+                window.__applyFilter = applyFilter;
+
+                // Inisialisasi tampilan awal
+                const allShown = students.every(st => st.draft.showPromoBox && st.draft.promoMode !== '__HIDE__');
+                document.getElementById('tbTogglePromo').checked = allShown;
+                students.forEach(st => {
+                    renderReviewCard(st);
+                    updateReportCardDOM(st);
+                });
+                updateTopStats();
+            })();
+        `;
+
+        const toolbarHtml = `
+        <div class="live-toolbar no-print">
+            <div class="live-toolbar-inner">
+                <div class="tb-row">
+                    <div>
+                        <div class="tb-title">Preview Cetak &amp; Review Kelulusan Langsung</div>
+                        <div class="tb-sub">${escapeHtml(batchLabel || `${data.length} Santri`)} &bull; Cek nilai langsung di raport &amp; ubah status/kenaikan level sebelum cetak (panel ini tidak ikut tercetak)</div>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <button class="tb-btn tb-btn-print" onclick="window.print()">🖨 Cetak Sekarang (${data.length})</button>
+                        <button class="tb-btn tb-btn-close" onclick="window.close()">✕ Tutup</button>
+                    </div>
+                </div>
+                <div class="tb-row">
+                    <div class="tb-stats">
+                        <span class="stat-pill">Total: <b id="tbTotal">${data.length}</b></span>
+                        <span class="stat-pill lulus">Lulus: <b id="tbLulus">0</b></span>
+                        <span class="stat-pill rem">Remedial: <b id="tbRem">0</b></span>
+                        <span class="stat-pill naik">Naik Level: <b id="tbNaik">0</b></span>
+                        <span class="stat-pill tetap">Tetap: <b id="tbTetap">0</b></span>
+                        <label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;cursor:pointer;margin-left:6px;">
+                            <input type="checkbox" id="tbTogglePromo" checked onchange="window.__toggleAllPromo(this.checked)" style="accent-color:#10b981;">
+                            <span>Tampilkan Box Kenaikan</span>
+                        </label>
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                        <input type="text" id="tbSearch" class="tb-input" placeholder="Cari nama / rombel..." oninput="window.__applyFilter()">
+                        <select id="tbFilter" class="tb-select" onchange="window.__applyFilter()">
+                            <option value="all">Semua Tampilan</option>
+                            <option value="REMEDIAL">Hanya Remedial</option>
+                            <option value="LULUS">Hanya Lulus</option>
+                            <option value="EDITED">Sudah Diedit</option>
+                        </select>
+                        <button class="tb-btn tb-btn-soft" onclick="window.__bulkPromo('auto')">Otomatis</button>
+                        <button class="tb-btn tb-btn-soft" onclick="window.__bulkPromo('stay_level')">Semua Tetap Level</button>
+                        <button class="tb-btn tb-btn-soft" onclick="window.__bulkPromo('stay_rombel')">Semua Tetap Rombel</button>
+                        <button class="tb-btn tb-btn-soft" onclick="window.__bulkPromo('reset_all')">Reset</button>
+                    </div>
+                </div>
+            </div>
         </div>`;
 
-        win.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Cetak Raport Tahfizh (${data.length} Santri)</title><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"><style>${css} body { background: #e2e8f0; display: flex; flex-direction: column; align-items: center; padding: 20px 0; } .print-page { margin-bottom: 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.18); } @media print { body { background: white !important; padding: 0 !important; display: block !important; } .print-page { margin: 0 !important; box-shadow: none !important; } }</style></head><body>${bar}${content}</body></html>`);
+        win.document.write(
+            `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Cetak & Review Raport (${data.length} Santri)</title>` +
+            `<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">` +
+            `<style>${css}${printTabStyles}</style></head><body>` +
+            `${toolbarHtml}` +
+            `<div class="bundles-stage">` +
+                `<div id="tbEmptyFilter" class="no-print" style="display:none;background:#fff;padding:24px 32px;border-radius:14px;font-weight:800;font-size:13px;color:#64748b;">Tidak ada santri yang sesuai filter tampilan. (Catatan: Semua santri tetap ikut tercetak saat tombol Cetak ditekan.)</div>` +
+                `${bundlesHtml}` +
+            `</div>` +
+            `<script>${liveScript}<\/script></body></html>`
+        );
         win.document.close();
     }
 
@@ -2044,7 +2848,7 @@
                 e.stopPropagation();
                 const kelas = btn.dataset.kelas;
                 closeModal();
-                openReviewModal('class', kelas, 'print');
+                openLivePrintTab('class', kelas);
             };
         });
 
@@ -2059,7 +2863,7 @@
                 return;
             }
             closeModal();
-            openReviewModal('multi', picked, 'print');
+            openLivePrintTab('multi', picked);
         };
 
         document.getElementById('modalOverlay').classList.remove('hidden');
@@ -2080,7 +2884,7 @@
         btn.textContent = "▶ REVIEW KELULUSAN & CETAK SEMUA KELAS";
         btn.onclick = () => {
             closeModal();
-            openReviewModal('all', null, 'print');
+            openLivePrintTab('all', null);
         };
         cl.appendChild(btn);
         document.getElementById('modalOverlay').classList.remove('hidden');
@@ -2376,6 +3180,11 @@
     }
 
     window.addEventListener('resize', applyAutoFit);
+    window.addEventListener('storage', (e) => {
+        if (e.key === STORAGE_KEY_OVERRIDES) {
+            window.syncOverridesFromPrintTab(loadOverrides());
+        }
+    });
     window.addEventListener('load', () => {
         updateOverrideBanner();
         fetchData(false);
