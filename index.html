@@ -1,0 +1,2385 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="Portal Raport Tahfizh & Tahsin - SD International Tahfizh Quran">
+    <meta name="theme-color" content="#059669">
+    <link rel="icon" type="image/png" href="https://iili.io/fFA80TF.md.png">
+    <title>Portal Raport Tahfizh - SD International Tahfizh Quran</title>
+
+    <!-- Tailwind CSS & Google Fonts -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Library untuk Export PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style id="main-report-styles">
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f1f5f9;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* ================= TATA LETAK STANDAR A4 ================= */
+        .print-page {
+            background: white !important;
+            width: 210mm;
+            min-height: 297mm;
+            padding: 12mm 15mm;
+            position: relative;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            color: #000;
+            page-break-after: always;
+            break-after: page;
+            flex-shrink: 0;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        .print-page:last-child {
+            page-break-after: auto;
+            break-after: auto;
+        }
+        #reportWrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            padding: 20px 0;
+        }
+        #reportWrapper .print-page {
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            margin-bottom: 30px;
+        }
+        .top-line {
+            height: 4px;
+            background: #0F9D58 !important;
+            width: 100%;
+            margin-top: 8px;
+            margin-bottom: 12px;
+        }
+
+        /* Watermark diatur 20% (0.20) */
+        .watermark {
+            position: absolute;
+            top: 55%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0.20 !important;
+            z-index: 1;
+            width: 450px;
+            pointer-events: none;
+        }
+        .content-wrapper {
+            position: relative;
+            z-index: 10;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        .print-page h2 {
+            font-size: 16px;
+            font-weight: 800;
+            color: #065f46;
+            text-transform: uppercase;
+            margin: 0;
+            text-align: center;
+            line-height: 1.2;
+        }
+        .print-page h3 {
+            font-size: 11px;
+            font-weight: 700;
+            color: #334155;
+            margin-top: 2px;
+            text-align: center;
+        }
+        .print-page h4 {
+            font-size: 10px;
+            font-weight: 800;
+            color: #0F9D58;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+        }
+        .print-page h4::before {
+            content: "";
+            display: inline-block;
+            width: 3px;
+            height: 12px;
+            background: #0F9D58;
+            border-radius: 2px;
+        }
+
+        .raport-table {
+            border-collapse: collapse !important;
+            width: 100%;
+            table-layout: fixed;
+            margin-bottom: 8px;
+            border: 1px solid #000;
+            background: transparent;
+        }
+        .raport-table th {
+            background: rgba(15, 157, 88, 0.9) !important;
+            color: white !important;
+            font-size: 8px;
+            font-weight: 800;
+            text-transform: uppercase;
+            border: 1px solid #000 !important;
+            padding: 4px;
+        }
+        .raport-table td {
+            border: 1px solid #000 !important;
+            padding: 3px 5px;
+            font-size: 9px;
+            word-wrap: break-word;
+            background: rgba(255, 255, 255, 0.5) !important;
+        }
+
+        .summary-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+        .summary-box {
+            background: rgba(236, 253, 245, 0.7) !important;
+            border: 1px solid #000;
+            padding: 8px;
+            border-radius: 6px;
+            text-align: center;
+        }
+        .summary-label {
+            font-size: 7px;
+            font-weight: 800;
+            color: #065f46;
+            text-transform: uppercase;
+            margin-bottom: 2px;
+        }
+        .summary-value {
+            font-size: 18px;
+            font-weight: 900;
+            color: #064e3b;
+            line-height: 1;
+        }
+        .status-container {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            margin: 4px 0;
+            flex-wrap: wrap;
+        }
+        .status-label {
+            font-size: 9px;
+            font-weight: 800;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+        .status-box {
+            padding: 6px 20px;
+            border-radius: 4px;
+            font-weight: 900;
+            font-size: 16px;
+            color: white !important;
+            border: 1px solid #000;
+            box-shadow: 2px 2px 0px #000;
+            text-transform: uppercase;
+        }
+        .promo-box {
+            border-radius: 5px;
+            padding: 4px 10px;
+            font-size: 8px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            line-height: 1.25;
+            margin-left: 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-width: 115px;
+            text-align: center;
+        }
+        .catatan-box {
+            border: 1px dashed #0F9D58;
+            background: rgba(248, 250, 252, 0.6) !important;
+            padding: 8px;
+            border-radius: 6px;
+            margin-bottom: 6px;
+            font-size: 10px;
+            font-style: italic;
+            line-height: 1.4;
+            color: #334155;
+            min-height: 50px;
+        }
+        .signature-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            text-align: center;
+            margin-top: 15px;
+        }
+        .sig-name {
+            margin-top: 45px;
+            font-weight: 800;
+            font-size: 10px;
+            border-bottom: 1px solid #000;
+            display: inline-block;
+            padding: 0 2px;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+        .sig-title {
+            font-size: 8px;
+            font-weight: 600;
+            color: #64748b;
+            margin-top: 3px;
+            text-transform: uppercase;
+        }
+
+        /* ================= TOMBOL & MODAL UI ================= */
+        .btn-fancy {
+            padding: 0.65rem 1.2rem;
+            border-radius: 1rem;
+            font-weight: 800;
+            font-size: 0.78rem;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+            transition: transform 0.15s ease, filter 0.15s ease;
+            box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.25);
+            cursor: pointer;
+            border: none;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .btn-fancy:hover {
+            filter: brightness(1.05);
+        }
+        .btn-fancy:active {
+            transform: scale(0.95);
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1000;
+            background-color: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        .modal-content {
+            background-color: white;
+            border-radius: 1.75rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            width: 100%;
+            max-width: 48rem;
+            max-height: 92vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* TOMBOL PDF MENGAMBANG */
+        .btn-float-pdf {
+            position: fixed;
+            right: 25px;
+            top: 110px;
+            z-index: 600;
+            background-color: #dc2626;
+            color: white;
+            width: 72px;
+            height: 72px;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 11px;
+            box-shadow: 0 10px 25px rgba(220, 38, 38, 0.4);
+            border: 4px solid white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            line-height: 1.1;
+            animation: pulse-red 2s infinite;
+        }
+        .btn-float-pdf:active {
+            transform: scale(0.9);
+        }
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(220, 38, 38, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+        }
+
+        .signature-print-block {
+            display: none;
+            margin-top: 40px;
+            width: 100%;
+        }
+
+        /* Leger Table Styling */
+        .leger-table {
+            border-collapse: collapse;
+        }
+        .leger-table th, .leger-table td {
+            white-space: nowrap;
+            font-size: 10px;
+            padding: 4px 8px;
+            border: 1px solid black;
+        }
+        .leger-table th {
+            background: #0F9D58;
+            color: white;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        /* Toast Notification */
+        #toastContainer {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+            width: calc(100% - 32px);
+            max-width: 420px;
+        }
+        .toast-item {
+            pointer-events: auto;
+            padding: 12px 16px;
+            border-radius: 14px;
+            color: white;
+            font-size: 12px;
+            font-weight: 700;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            animation: toastIn 0.25s ease-out;
+        }
+        @keyframes toastIn {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Inline print fallback container */
+        #inlinePrintFallback {
+            display: none;
+        }
+
+        /* ================= RESPONSIF MOBILE ================= */
+        @media screen and (max-width: 768px) {
+            #reportWrapper .print-page {
+                transform-origin: top center;
+                margin: 0 !important;
+                box-shadow: none;
+                border-bottom: 2px solid #e2e8f0;
+            }
+            .btn-float-pdf {
+                top: 74px !important;
+                right: 10px !important;
+                width: 52px !important;
+                height: 52px !important;
+                font-size: 8px !important;
+                border-width: 2px !important;
+                opacity: 0.9;
+            }
+            .btn-fancy {
+                padding: 0.55rem 0.9rem;
+                font-size: 0.7rem;
+            }
+        }
+
+        /* ================= MEDIA PRINT ================= */
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            .signature-print-block {
+                display: block;
+            }
+            body {
+                background: white !important;
+            }
+            body.inline-printing > *:not(#inlinePrintFallback) {
+                display: none !important;
+            }
+            body.inline-printing #inlinePrintFallback {
+                display: block !important;
+            }
+            #reportWrapper {
+                padding: 0 !important;
+                width: 210mm !important;
+            }
+            .print-page {
+                transform: none !important;
+                margin: 0 !important;
+                width: 210mm !important;
+                min-height: 297mm !important;
+                height: auto !important;
+                border: none !important;
+                box-shadow: none !important;
+            }
+            .leger-print-table {
+                width: auto !important;
+                table-layout: auto !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Toast Notification Container (pengganti alert/confirm) -->
+<div id="toastContainer" class="no-print"></div>
+
+<!-- Inline Print Fallback Container (jika browser memblokir popup) -->
+<div id="inlinePrintFallback"></div>
+
+<!-- Staging Area untuk PDF -->
+<div id="pdfStagingArea" class="no-print" style="position: absolute; left: -10000px; width: 210mm;"></div>
+
+<!-- ==================== DASHBOARD ==================== -->
+<div id="dashboard" class="no-print min-h-screen p-4 sm:p-6 flex flex-col items-center justify-center">
+    <div class="w-full max-w-lg bg-white rounded-[2.25rem] p-7 sm:p-8 shadow-2xl border border-emerald-50 text-center">
+        <img src="https://iili.io/fFA80TF.md.png" alt="Logo SD International Tahfizh Quran" class="w-24 mx-auto mb-5" onerror="this.style.display='none'">
+        <h1 class="text-3xl font-black text-slate-900 mb-1">Portal Raport</h1>
+        <p class="text-slate-500 font-bold uppercase tracking-widest text-xs mb-4">SD International Tahfizh Quran</p>
+
+        <!-- Status Koneksi Data -->
+        <div id="dataStatusBar" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-bold mb-6 border border-amber-200">
+            <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+            <span id="dataStatusText">Memuat data dari Google Sheets...</span>
+            <button id="btnRefreshData" onclick="fetchData(true)" class="hidden ml-1 underline hover:text-emerald-800 cursor-pointer">Muat Ulang</button>
+        </div>
+
+        <!-- Indikator jika ada perubahan review kelulusan tersimpan -->
+        <div id="overrideBanner" class="hidden mb-6 p-3 rounded-2xl bg-indigo-50 border border-indigo-200 flex items-center justify-between gap-2 text-left">
+            <div class="text-[11px] font-bold text-indigo-800">
+                <span id="overrideCountText">0 data</span> memiliki penyesuaian review kelulusan.
+            </div>
+            <button onclick="openResetConfirm()" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-black uppercase hover:bg-indigo-700 cursor-pointer shrink-0">Reset</button>
+        </div>
+
+        <div class="space-y-5 text-left">
+            <div>
+                <label for="selectTahun" class="block text-[10px] font-black text-slate-400 uppercase mb-2 tracking-widest ml-1">Tahun Ajaran</label>
+                <select id="selectTahun" class="w-full p-4 rounded-2xl bg-slate-50 border border-slate-100 font-bold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/30"></select>
+            </div>
+            <div class="relative">
+                <label for="inputNama" class="block text-[10px] font-black text-slate-400 uppercase mb-2 tracking-widest ml-1">Cari Nama Santri</label>
+                <input type="text" id="inputNama" autocomplete="off" placeholder="Ketik nama lengkap santri..." class="w-full p-4 rounded-2xl bg-slate-50 border border-slate-100 font-bold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/30">
+                <div id="suggestions" class="absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-2xl border border-slate-100 hidden z-[100] max-h-64 overflow-y-auto"></div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3.5 mt-8">
+            <button onclick="openStatsModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white p-4 rounded-2xl font-black text-xs shadow-lg shadow-emerald-200/50 uppercase transition active:scale-95 cursor-pointer">Statistik</button>
+            <button onclick="openRankingModal()" class="bg-amber-500 hover:bg-amber-600 text-white p-4 rounded-2xl font-black text-xs shadow-lg shadow-amber-200/50 uppercase transition active:scale-95 cursor-pointer">Juara Kelas</button>
+        </div>
+        <div class="grid grid-cols-2 gap-3.5 mt-3.5">
+            <button onclick="openClassSelector()" class="bg-slate-800 hover:bg-slate-900 text-white p-4 rounded-2xl font-black text-xs shadow-lg uppercase transition active:scale-95 cursor-pointer">Cetak Per Kelas</button>
+            <button onclick="openLegerModal()" class="bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-2xl font-black text-xs shadow-lg uppercase transition active:scale-95 cursor-pointer">Leger Nilai</button>
+        </div>
+        <div class="grid grid-cols-1 gap-3.5 mt-3.5">
+            <button onclick="openAllClassSelector()" class="bg-rose-600 hover:bg-rose-700 text-white p-4 rounded-2xl font-black text-xs shadow-lg uppercase transition active:scale-95 cursor-pointer">Cetak Semua Kelas</button>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== PREVIEW RAPORT AREA ==================== -->
+<div id="reportContainer" class="hidden min-h-screen bg-slate-100">
+    <!-- Floating PDF Button -->
+    <button onclick="savePDF()" id="floatingPdfBtn" class="no-print btn-float-pdf" title="Simpan Raport sebagai PDF">
+        <span>SAVE</span><span>PDF</span>
+    </button>
+
+    <div class="no-print sticky top-0 z-[500] bg-white/95 backdrop-blur-md border-b border-slate-200 p-3 flex justify-between items-center gap-2 shadow-sm overflow-x-auto">
+        <button onclick="closeReport()" class="bg-slate-100 text-slate-700 btn-fancy">← Kembali</button>
+        <div class="flex items-center gap-2">
+            <button onclick="openReviewModal('single', null, 'reviewOnly')" class="bg-indigo-600 text-white btn-fancy">✓ Review Kelulusan</button>
+            <button onclick="savePDF()" class="bg-red-600 text-white btn-fancy">Save PDF</button>
+            <button onclick="openReviewModal('single', null, 'print')" class="bg-emerald-600 text-white btn-fancy">🖨 Cetak</button>
+            <button onclick="openClassSelector()" class="bg-slate-800 text-white btn-fancy">Kelas</button>
+        </div>
+    </div>
+
+    <div id="previewArea">
+        <div id="reportWrapper"></div>
+    </div>
+</div>
+
+<!-- ==================== MODAL REVIEW KELULUSAN & KENAIKAN LEVEL ==================== -->
+<div id="reviewModal" class="hidden modal-overlay no-print">
+    <div class="modal-content max-w-6xl">
+        <!-- Header -->
+        <div class="p-5 sm:p-6 border-b border-slate-200 bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-800 text-white flex justify-between items-start gap-4">
+            <div>
+                <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-extrabold uppercase tracking-wider mb-1.5">
+                    <span>Verifikasi Sebelum Cetak</span>
+                </div>
+                <h3 class="text-lg sm:text-xl font-black uppercase tracking-tight">Review Kelulusan & Kenaikan Level</h3>
+                <p id="reviewSubtitle" class="text-xs text-emerald-100 mt-0.5 font-medium">Periksa status kelulusan dan tentukan santri naik level atau tetap di level/rombel saat ini.</p>
+            </div>
+            <button onclick="closeReviewModal()" class="text-white/80 hover:text-white font-bold text-3xl leading-none px-2 cursor-pointer">&times;</button>
+        </div>
+
+        <!-- Ringkasan Statistik Batch -->
+        <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2 text-xs font-extrabold">
+                <span class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700">Total: <span id="revStatTotal" class="text-slate-900">0</span></span>
+                <span class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700">Lulus: <span id="revStatLulus">0</span></span>
+                <span class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700">Remedial: <span id="revStatRem">0</span></span>
+                <span class="px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-700">Naik Level: <span id="revStatNaik">0</span></span>
+                <span class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800">Tetap: <span id="revStatTetap">0</span></span>
+            </div>
+
+            <!-- Toggle Tampilkan Kotak Kenaikan Level -->
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer bg-white px-3 py-1.5 rounded-xl border border-slate-200">
+                <input type="checkbox" id="toggleGlobalPromoBox" checked onchange="toggleAllPromoVisibility(this.checked)" class="w-4 h-4 accent-emerald-600 rounded">
+                <span>Tampilkan Box Kenaikan Level di Raport</span>
+            </label>
+        </div>
+
+        <!-- Filter & Aksi Cepat Massal -->
+        <div class="px-5 py-3 bg-white border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2 flex-1">
+                <input type="text" id="reviewSearchInput" oninput="renderReviewRows()" placeholder="Cari nama santri atau rombel..." class="flex-1 min-w-[180px] px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/30">
+                <select id="reviewFilterStatus" onchange="renderReviewRows()" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 outline-none">
+                    <option value="all">Semua Status</option>
+                    <option value="LULUS">Hanya Lulus</option>
+                    <option value="REMEDIAL">Hanya Remedial</option>
+                    <option value="EDITED">Sudah Diedit Guru</option>
+                </select>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider">Aksi Massal:</span>
+                <button type="button" onclick="applyBulkPromotion('auto')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold cursor-pointer">Otomatis</button>
+                <button type="button" onclick="applyBulkPromotion('stay_level')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-extrabold cursor-pointer">Semua Tetap di Level</button>
+                <button type="button" onclick="applyBulkPromotion('stay_rombel')" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-extrabold cursor-pointer">Semua Tetap di Rombel</button>
+                <button type="button" onclick="resetCurrentReviewBatch()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-extrabold cursor-pointer">Reset Batch</button>
+            </div>
+        </div>
+
+        <!-- Daftar Santri untuk Direview -->
+        <div id="reviewListContainer" class="flex-grow overflow-y-auto p-4 sm:p-5 bg-slate-50/70 space-y-3"></div>
+
+        <!-- Footer Aksi -->
+        <div class="p-4 sm:p-5 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
+            <div class="text-[11px] text-slate-500 font-medium">
+                Perubahan otomatis tersimpan di browser ini dan langsung diterapkan ke raport saat dicetak / PDF.
+            </div>
+            <div class="flex flex-wrap items-center gap-2 ml-auto">
+                <button type="button" onclick="closeReviewModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-black text-xs uppercase cursor-pointer">Batal</button>
+                <button type="button" id="btnReviewSaveOnly" onclick="commitReviewAndClose()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs uppercase cursor-pointer">Simpan Review</button>
+                <button type="button" id="btnReviewPdf" onclick="commitReviewAndPDF()" class="hidden px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs uppercase cursor-pointer">Save PDF</button>
+                <button type="button" id="btnReviewProceedPrint" onclick="commitReviewAndPrint()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase shadow-lg shadow-emerald-200 cursor-pointer">🖨 Lanjutkan Cetak (<span id="reviewPrintCount">0</span>)</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== MODAL KONFIRMASI RESET OVERRIDE ==================== -->
+<div id="resetConfirmModal" class="hidden modal-overlay no-print">
+    <div class="modal-content max-w-sm p-7 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4 text-xl font-black">!</div>
+        <h3 class="text-lg font-black text-slate-900 mb-2">Reset Semua Penyesuaian?</h3>
+        <p class="text-xs text-slate-500 leading-relaxed mb-6">Semua pilihan review kelulusan & kenaikan level yang telah diubah guru akan dikembalikan ke perhitungan otomatis dari Google Sheets.</p>
+        <div class="grid grid-cols-2 gap-3">
+            <button onclick="closeResetConfirm()" class="py-3 rounded-xl bg-slate-100 text-slate-600 font-extrabold text-xs uppercase cursor-pointer">Batal</button>
+            <button onclick="confirmResetAllOverrides()" class="py-3 rounded-xl bg-rose-600 text-white font-extrabold text-xs uppercase cursor-pointer">Ya, Reset</button>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== LEGER MODAL ==================== -->
+<div id="legerModal" class="hidden modal-overlay no-print">
+    <div class="modal-content max-w-[95vw]">
+        <div class="p-5 border-b bg-slate-50 flex flex-wrap justify-between items-center gap-3 no-print">
+            <h3 class="text-lg sm:text-xl font-black text-slate-800 uppercase tracking-tight">Leger Nilai Santri</h3>
+            <div class="flex flex-wrap gap-2 items-center">
+                <select id="legerYearFilter" onchange="updateLegerTable()" class="p-2 rounded-xl border border-slate-200 font-bold text-xs outline-none bg-white"></select>
+                <select id="legerClassFilter" onchange="updateLegerTable()" class="p-2 rounded-xl border border-slate-200 font-bold text-xs outline-none bg-white">
+                    <option value="all">Semua Kelas</option>
+                </select>
+                <button onclick="printTable('legerPrintArea', 'Leger Nilai')" class="bg-blue-600 text-white px-4 py-2 rounded-xl font-bold text-xs uppercase cursor-pointer">Cetak Leger</button>
+                <button onclick="closeLegerModal()" class="text-slate-400 font-bold text-2xl px-2 active:scale-90 cursor-pointer">&times;</button>
+            </div>
+        </div>
+        <div class="flex-grow overflow-auto p-6 bg-white" id="legerPrintArea">
+            <div class="text-center mb-6">
+                <h2 class="text-xl font-bold uppercase">Leger Nilai Tahfizh & Tahsin</h2>
+                <p class="text-sm font-bold">SD International Tahfizh Quran</p>
+                <p class="text-[10px] mt-1 italic">Periode: <span class="leger-period-text">-</span> | Kelas: <span class="leger-class-text">Semua</span></p>
+                <div class="h-1 bg-blue-600 w-full mt-4"></div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="leger-table min-w-full">
+                    <thead id="legerHead"></thead>
+                    <tbody id="legerBody"></tbody>
+                </table>
+            </div>
+            <div id="legerSignature" class="signature-print-block"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== STATS MODAL ==================== -->
+<div id="statsModal" class="hidden modal-overlay no-print">
+    <div class="modal-content max-w-4xl">
+        <div class="p-5 border-b bg-slate-50 flex flex-wrap justify-between items-center gap-3 no-print">
+            <h3 class="text-lg sm:text-xl font-black text-slate-800 uppercase tracking-tight">Persentase Kelulusan</h3>
+            <div class="flex flex-wrap gap-2 items-center">
+                <select id="statsYearFilter" onchange="updateStatsTable()" class="p-2 rounded-xl border border-slate-200 font-bold text-xs outline-none bg-white"></select>
+                <button onclick="printTable('statsPrintArea', 'Statistik Kelulusan')" class="bg-emerald-600 text-white px-4 py-2 rounded-xl font-bold text-xs uppercase cursor-pointer">Cetak</button>
+                <button onclick="downloadStatsXLS()" class="bg-green-700 text-white px-4 py-2 rounded-xl font-bold text-xs uppercase cursor-pointer">XLS</button>
+                <button onclick="closeStatsModal()" class="text-slate-400 font-bold text-2xl px-2 active:scale-90 cursor-pointer">&times;</button>
+            </div>
+        </div>
+        <div class="flex-grow overflow-auto p-6 bg-white" id="statsPrintArea">
+            <div id="statsDetailBar" class="hidden mb-4 flex gap-2 items-center no-print">
+                <button onclick="backToStats()" class="bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg font-bold text-xs cursor-pointer">← Kembali</button>
+                <button onclick="printTable('statsDetailArea','Detail Kelas')" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-bold text-xs uppercase cursor-pointer">Cetak</button>
+                <button onclick="downloadDetailXLS()" class="bg-green-700 text-white px-3 py-1.5 rounded-lg font-bold text-xs uppercase cursor-pointer">XLS</button>
+            </div>
+            <div id="statsDetailArea" class="hidden"></div>
+            <div id="statsMainArea">
+                <div class="text-center mb-6">
+                    <h2 class="text-xl font-bold uppercase">Persentase Kelulusan Rombel</h2>
+                    <p class="text-sm font-bold">SD International Tahfizh Quran</p>
+                    <p class="text-[10px] mt-1 italic">Periode: <span class="stats-period-text">-</span></p>
+                    <div class="h-1 bg-emerald-600 w-full mt-4"></div>
+                </div>
+                <table class="raport-table min-w-full">
+                    <thead>
+                        <tr>
+                            <th style="width:50px;">No</th>
+                            <th>Nama Guru</th>
+                            <th>Jumlah Lulus</th>
+                            <th>Remedial</th>
+                            <th>Persentase Kelulusan</th>
+                        </tr>
+                    </thead>
+                    <tbody id="statsBody"></tbody>
+                </table>
+                <div id="statsSignature" class="signature-print-block"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== RANKING MODAL ==================== -->
+<div id="rankingModal" class="hidden modal-overlay no-print">
+    <div class="modal-content max-w-5xl">
+        <div class="p-5 border-b bg-slate-50 flex flex-wrap justify-between items-center gap-3 no-print">
+            <h3 class="text-lg sm:text-xl font-black text-slate-800 uppercase tracking-tight">Juara & Peringkat</h3>
+            <div class="flex flex-wrap gap-2 items-center">
+                <select id="rankYearFilter" onchange="updateRankingTable()" class="p-2 rounded-xl border border-slate-200 font-bold text-xs outline-none bg-white"></select>
+                <select id="rankCategory" onchange="updateRankingTable()" class="p-2 rounded-xl border border-slate-200 font-bold text-xs outline-none bg-white">
+                    <option value="all">Semua Kelas</option>
+                </select>
+                <button onclick="printTable('rankPrintArea', 'Daftar Peringkat')" class="bg-emerald-600 text-white px-4 py-2 rounded-xl font-bold text-xs uppercase cursor-pointer">Cetak</button>
+                <button onclick="closeRankingModal()" class="text-slate-400 font-bold text-2xl px-2 active:scale-90 cursor-pointer">&times;</button>
+            </div>
+        </div>
+        <div class="flex-grow overflow-auto p-6 bg-white" id="rankPrintArea">
+            <div class="text-center mb-6">
+                <h2 class="text-xl font-bold uppercase">Daftar Peringkat Santri</h2>
+                <p class="text-sm font-bold">SD International Tahfizh Quran</p>
+                <p class="text-[10px] mt-1 italic">Kategori: <span class="rank-category-text">Semua Kelas</span></p>
+            </div>
+            <table class="raport-table min-w-full">
+                <thead>
+                    <tr>
+                        <th style="width:60px;">No</th>
+                        <th>Nama Santri</th>
+                        <th>Rombel</th>
+                        <th>Rata-rata</th>
+                        <th>Peringkat</th>
+                    </tr>
+                </thead>
+                <tbody id="rankingBody"></tbody>
+            </table>
+            <div id="rankSignature" class="signature-print-block"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== CLASS SELECTOR MODAL ==================== -->
+<div id="modalOverlay" class="hidden modal-overlay no-print">
+    <div class="modal-content max-w-md p-7 text-center border border-emerald-50">
+        <h3 id="classModalTitle" class="font-black text-slate-800 mb-5 uppercase tracking-tight text-lg">Pilih Kelas</h3>
+        <div class="mb-4 text-left">
+            <label for="classPrintSemester" class="block text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1">Tahun Ajaran / Semester</label>
+            <select id="classPrintSemester" class="w-full p-3 rounded-xl bg-slate-50 font-bold text-xs uppercase border border-slate-200 outline-none"></select>
+        </div>
+        <div id="classList" class="max-h-72 overflow-y-auto space-y-2 mb-5 p-1"></div>
+        <button onclick="closeModal()" class="w-full py-3.5 rounded-xl bg-slate-100 text-slate-500 font-bold uppercase text-xs tracking-widest hover:bg-slate-200 cursor-pointer">Batal</button>
+    </div>
+</div>
+
+<script>
+    /* =====================================================================
+       KONFIGURASI & STATE APLIKASI
+       ===================================================================== */
+    const { jsPDF } = window.jspdf;
+    const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vS7ObDFGn9RA-GDx7z19vAKwOo8JsDY2S5DVR_D4HPL1jbDoLhxAnovruKHm_ZedKaqaWK6b4J6hSpl/pub?gid=593698287&single=true&output=csv";
+    const STORAGE_KEY_OVERRIDES = "raport_tahfizh_review_overrides_v1";
+
+    let allData = [];
+    let headers = [];
+    let colMap = {};
+    let processedData = [];
+    let activeStudentData = null;
+    let currentDetailRombel = null;
+
+    // Menyimpan penyesuaian review kelulusan guru per santri
+    // Format: { [studentKey]: { status, promoMode, promoLabel, customText, showPromoBox, catatan } }
+    let reviewOverrides = loadOverrides();
+
+    // State aktif untuk Modal Review Kelulusan
+    let reviewContext = {
+        mode: 'single',       // 'single' | 'class' | 'multi' | 'all'
+        targetParam: null,    // nama kelas atau array kelas
+        actionType: 'print',  // 'print' | 'reviewOnly'
+        rows: [],             // array rawData yang akan direview
+        drafts: {}            // salinan sementara selama modal terbuka
+    };
+
+    /* =====================================================================
+       UTILITAS UMUM (SANITASI, TOAST, KOLOM, STORAGE)
+       ===================================================================== */
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+        const colors = {
+            info: '#0f172a',
+            success: '#059669',
+            warning: '#d97706',
+            error: '#dc2626'
+        };
+        const el = document.createElement('div');
+        el.className = 'toast-item';
+        el.style.backgroundColor = colors[type] || colors.info;
+        el.innerHTML = `<span>${escapeHtml(message)}</span><button style="background:none;border:none;color:white;font-weight:900;cursor:pointer;font-size:15px;line-height:1;" onclick="this.parentElement.remove()">&times;</button>`;
+        container.appendChild(el);
+        setTimeout(() => {
+            if (el.parentElement) el.remove();
+        }, 4000);
+    }
+
+    function loadOverrides() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY_OVERRIDES);
+            return raw ? JSON.parse(raw) : {};
+        } catch (err) {
+            console.warn("Gagal membaca localStorage:", err);
+            return {};
+        }
+    }
+
+    function saveOverrides() {
+        try {
+            localStorage.setItem(STORAGE_KEY_OVERRIDES, JSON.stringify(reviewOverrides));
+        } catch (err) {
+            console.warn("Gagal menyimpan localStorage:", err);
+        }
+        updateOverrideBanner();
+    }
+
+    function updateOverrideBanner() {
+        const count = Object.keys(reviewOverrides).length;
+        const banner = document.getElementById('overrideBanner');
+        const text = document.getElementById('overrideCountText');
+        if (!banner || !text) return;
+        if (count > 0) {
+            text.textContent = `${count} data santri`;
+            banner.classList.remove('hidden');
+        } else {
+            banner.classList.add('hidden');
+        }
+    }
+
+    function openResetConfirm() {
+        document.getElementById('resetConfirmModal').classList.remove('hidden');
+    }
+    function closeResetConfirm() {
+        document.getElementById('resetConfirmModal').classList.add('hidden');
+    }
+    function confirmResetAllOverrides() {
+        reviewOverrides = {};
+        saveOverrides();
+        closeResetConfirm();
+        if (activeStudentData && !document.getElementById('reportContainer').classList.contains('hidden')) {
+            document.getElementById('reportWrapper').innerHTML = generateReportHTML(activeStudentData);
+            setTimeout(applyAutoFit, 50);
+        }
+        showToast('Semua penyesuaian kelulusan berhasil direset ke otomatis.', 'success');
+    }
+
+    // Pengambilan index kolom yang aman (tidak error bila index = 0)
+    function getColIndex(...keys) {
+        for (const k of keys) {
+            if (colMap[k] !== undefined) return colMap[k];
+        }
+        return -1;
+    }
+
+    function getV(row, keys, fallback = '-') {
+        const ks = Array.isArray(keys) ? keys : [keys];
+        for (const k of ks) {
+            const idx = colMap[k];
+            if (idx !== undefined && row[idx] !== undefined && String(row[idx]).trim() !== '') {
+                return row[idx];
+            }
+        }
+        return fallback;
+    }
+
+    function getStudentKey(pInfo) {
+        const nis = getV(pInfo.rawData, ['NIS', 'NISN'], '');
+        return `${pInfo.year}|${pInfo.semester}|${pInfo.rombel}|${nis || pInfo.name}`.toUpperCase();
+    }
+
+    function resolvePhotoUrl(url) {
+        if (!url || typeof url !== 'string') return '';
+        let cleanUrl = url.trim();
+        if (cleanUrl === 'kosong' || cleanUrl === '-') return '';
+        if (cleanUrl.includes('<img')) {
+            const srcMatch = cleanUrl.match(/src\s*=\s*["']?([^"'\s>]+)["']?/i);
+            if (srcMatch && srcMatch[1]) cleanUrl = srcMatch[1];
+        }
+        if (cleanUrl.includes('drive.google.com')) {
+            let id = '';
+            if (cleanUrl.includes('/d/')) id = cleanUrl.split('/d/')[1].split('/')[0].split('?')[0];
+            else if (cleanUrl.includes('id=')) id = cleanUrl.split('id=')[1].split('&')[0];
+            if (id) return `https://lh3.googleusercontent.com/d/${id}`;
+        }
+        return cleanUrl;
+    }
+
+    /* =====================================================================
+       LOGIKA LEVEL & KENAIKAN KELAS
+       ===================================================================== */
+    function detectTier(rombelLower) {
+        if (rombelLower.includes("tahsin")) return 'tahsin';
+        if (rombelLower.includes("intensif")) return 'intensif';
+        if (rombelLower.includes("level iii") || /\blevel\s*3\b/.test(rombelLower)) return 'level3';
+        if (rombelLower.includes("level ii") || /\blevel\s*2\b/.test(rombelLower)) return 'level2';
+        if (rombelLower.includes("level i") || /\blevel\s*1\b/.test(rombelLower)) return 'level1';
+        return 'other';
+    }
+
+    function tierLabel(tier, fallbackRombel = '-') {
+        return ({
+            tahsin: 'Tahsin',
+            level1: 'Level I',
+            level2: 'Level II',
+            level3: 'Level III',
+            intensif: 'Intensif',
+            other: fallbackRombel || '-'
+        })[tier] || fallbackRombel || '-';
+    }
+
+    function getDefaultPromotion(tier, status, rombel) {
+        const curLevel = tierLabel(tier, rombel);
+        if (status !== 'LULUS') {
+            return `Tetap di ${curLevel}`;
+        }
+        const promote = {
+            tahsin: 'Naik ke Level I',
+            level1: 'Naik ke Level II',
+            level2: 'Naik ke Level III',
+            level3: 'Naik ke Intensif',
+            intensif: 'Lulus Program Intensif'
+        };
+        return promote[tier] || `Naik dari ${curLevel}`;
+    }
+
+    function getStayLevelText(tier, rombel) {
+        return `Tetap di ${tierLabel(tier, rombel)}`;
+    }
+
+    function getStayRombelText(rombel) {
+        return `Tetap di Rombel ${rombel || '-'}`;
+    }
+
+    // Mengambil data efektif santri (menggabungkan perhitungan otomatis + review guru jika ada)
+    function getEffectiveInfo(idx, customOverride = null) {
+        const base = processedData.find(p => p.idx === idx);
+        if (!base) return null;
+        const key = getStudentKey(base);
+        const ov = customOverride !== null ? customOverride : reviewOverrides[key];
+
+        const status = (ov && ov.status) ? ov.status : base.status;
+        const showPromoBox = (ov && typeof ov.showPromoBox === 'boolean') ? ov.showPromoBox : true;
+        let nextLevel = base.nextLevel;
+
+        if (ov) {
+            if (ov.promoMode === '__CUSTOM__') {
+                nextLevel = (ov.customText || '').trim() || getDefaultPromotion(base.tier, status, base.rombel);
+            } else if (ov.promoMode === '__HIDE__') {
+                nextLevel = '';
+            } else if (ov.promoLabel) {
+                nextLevel = ov.promoLabel;
+            } else {
+                nextLevel = getDefaultPromotion(base.tier, status, base.rombel);
+            }
+        }
+
+        const isEdited = !!ov;
+        return {
+            ...base,
+            key,
+            autoStatus: base.status,
+            autoNextLevel: base.nextLevel,
+            status,
+            nextLevel,
+            showPromoBox: showPromoBox && (!ov || ov.promoMode !== '__HIDE__'),
+            catatanOverride: ov ? (ov.catatan || '') : '',
+            isEdited
+        };
+    }
+
+    /* =====================================================================
+       FETCH & PARSE CSV GOOGLE SHEETS
+       ===================================================================== */
+    async function fetchData(isManual = false) {
+        const statusBar = document.getElementById('dataStatusBar');
+        const statusText = document.getElementById('dataStatusText');
+        const refreshBtn = document.getElementById('btnRefreshData');
+
+        statusBar.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-bold mb-6 border border-amber-200';
+        statusText.textContent = 'Memuat data dari Google Sheets...';
+        refreshBtn.classList.add('hidden');
+
+        try {
+            const cacheBuster = isManual ? `&_t=${Date.now()}` : '';
+            const response = await fetch(CSV_URL + cacheBuster);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const csvText = await response.text();
+            processCSV(csvText);
+
+            statusBar.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold mb-6 border border-emerald-200';
+            statusBar.querySelector('span').className = 'w-2 h-2 rounded-full bg-emerald-500';
+            statusText.textContent = `Tersinkron • ${allData.length} data santri`;
+            refreshBtn.classList.remove('hidden');
+            updateOverrideBanner();
+            if (isManual) showToast('Data berhasil diperbarui dari Google Sheets.', 'success');
+        } catch (err) {
+            console.error("CSV Fetch Error:", err);
+            statusBar.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-50 text-rose-700 text-[11px] font-bold mb-6 border border-rose-200';
+            statusBar.querySelector('span').className = 'w-2 h-2 rounded-full bg-rose-500';
+            statusText.textContent = 'Gagal memuat data. Periksa koneksi internet.';
+            refreshBtn.classList.remove('hidden');
+            showToast('Gagal mengambil data dari Google Sheets. Coba klik Muat Ulang.', 'error');
+        }
+    }
+
+    function processCSV(text) {
+        const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+        if (!lines.length) return;
+
+        const parseLine = (line) => {
+            const res = [];
+            let cur = '';
+            let inQ = false;
+            for (let i = 0; i < line.length; i++) {
+                const c = line[i];
+                if (c === '"') {
+                    if (inQ && line[i + 1] === '"') {
+                        cur += '"';
+                        i++;
+                    } else {
+                        inQ = !inQ;
+                    }
+                } else if (c === ',' && !inQ) {
+                    res.push(cur.trim());
+                    cur = '';
+                } else {
+                    cur += c;
+                }
+            }
+            res.push(cur.trim());
+            return res;
+        };
+
+        headers = parseLine(lines[0]);
+        colMap = {};
+        headers.forEach((h, i) => {
+            colMap[h.trim()] = i;
+        });
+
+        const namaIdx = getColIndex('NAMA', 'Nama Siswa');
+        const tahunIdx = getColIndex('TAHUN AJARAN', 'Tahun Ajaran');
+        const rombelIdx = getColIndex('ROMBEL', 'Rombel');
+        const semIdx = getColIndex('SEMESTER', 'Semester');
+
+        allData = lines.slice(1).map((l, idx) => {
+            const p = parseLine(l);
+            p.globalIndex = idx;
+            return p;
+        }).filter(r => r.length > 1 && namaIdx >= 0 && r[namaIdx]);
+
+        const years = [...new Set(allData.map(r => tahunIdx >= 0 ? r[tahunIdx] : ''))].filter(Boolean).sort().reverse();
+        const fillSelect = (id) => {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = years.map(y => `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`).join('');
+        };
+        fillSelect('selectTahun');
+        fillSelect('statsYearFilter');
+        fillSelect('rankYearFilter');
+        fillSelect('legerYearFilter');
+
+        const rombels = [...new Set(allData.map(r => rombelIdx >= 0 ? r[rombelIdx] : ''))].filter(Boolean).sort();
+        const rombelOptions = rombels.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('');
+        document.getElementById('rankCategory').innerHTML = '<option value="all">Semua Kelas</option>' + rombelOptions;
+        document.getElementById('legerClassFilter').innerHTML = '<option value="all">Semua Kelas</option>' + rombelOptions;
+
+        // Mapping nama Surah -> nomor Juz (Juz 28, 29, 30)
+        const SURAH_TO_JUZ = {};
+        const _surahKey = (n) => (n || '').toLowerCase().replace(/[\s'’`\-\(\)\.]/g, '');
+        const _addSurahs = (juz, list) => list.forEach(n => { SURAH_TO_JUZ[_surahKey(n)] = juz; });
+
+        _addSurahs(30, [
+            "An-Naba","An-Nazi'at","'Abasa","At-Takwir","Al-Infithar","Al-Infitar","Al-Mutaffifin",
+            "Al-Insyiqaq","Al-Buruj","Ath-Thariq","At-Thariq","Al-A'la","Al-Ghasyiyah","Al-Fajr",
+            "Al-Balad","Asy-Syams","Al-Lail","Adh-Dhuha","Ad-Dhuha","Asy-Syarh","At-Tin","Al-'Alaq","Al-Alaq",
+            "Al-Qadr","Al-Bayyinah","Az-Zalzalah","Al-Zalzalah","Al-'Adiyat","Al-Adiyat","Al-Qari'ah","Al-Qariah",
+            "At-Takatsur","Al-'Ashr","Al-Ashr","Al-Humazah","Al-Fil","Quraisy","Quraysh","Al-Ma'un","Al-Maun",
+            "Al-Kautsar","Al-Kafirun","An-Nashr","An-Nasr","Al-Lahab","Al-Ikhlas","Al-Falaq","An-Nas"
+        ]);
+        _addSurahs(29, [
+            "Al-Mulk","Al-Qalam","Al-Haqqah","Al-Ma'arij","Al-Maarij","Nuh","Al-Jinn",
+            "Al-Muzzammil","Al-Muzammil","Al-Muddatsir","Al-Muddassir","Al-Qiyamah","Al-Insan","Ad-Dahr","Al-Insan (Ad-Dahr)","Al-Mursalat"
+        ]);
+        _addSurahs(28, [
+            "Al-Mujadalah","Al-Mujadilah","Al-Hasyr","Al-Hashr","Al-Mumtahanah","Ash-Shaff","As-Saff",
+            "Al-Jumu'ah","Al-Jumuah","Al-Munafiqun","At-Taghabun","Ath-Thalaq","At-Talaq","At-Tahrim"
+        ]);
+
+        const TAJWID_SET = new Set([
+            'mad','ghunnah','izhar','idgham bila ghunnah',
+            'idgham bighunnah','iqlab','ikhfa','makhraj'
+        ]);
+
+        processedData = allData.map(row => {
+            let total = 0;
+            let count = 0;
+            let totalRemCount = 0;
+            let iqroFail = 0;
+            let tajwidFail = 0;
+            let juzFail = 0;
+            const surahFailPerJuz = {};
+
+            for (let i = 22; i <= 114; i++) {
+                const rawHead = (headers[i] || "").toString();
+                const headName = rawHead.toLowerCase().replace(/\s+/g, ' ').trim();
+                const v = parseInt(row[i], 10);
+                if (isNaN(v)) continue;
+                total += v;
+                count++;
+                const fail = v < 80;
+                if (fail) totalRemCount++;
+
+                if (/^quran\b/.test(headName)) continue;
+                if (/^iqro|^iqra/.test(headName)) {
+                    if (fail) iqroFail++;
+                    continue;
+                }
+                const bareJuz = headName.match(/^juz\s*0*(\d{1,2})$/);
+                if (bareJuz) {
+                    const jn = parseInt(bareJuz[1], 10);
+                    if (jn >= 1 && jn <= 28 && fail) juzFail++;
+                    continue;
+                }
+                if (TAJWID_SET.has(headName)) {
+                    if (fail) tajwidFail++;
+                    continue;
+                }
+                if (fail) {
+                    const key = _surahKey(rawHead);
+                    const juz = SURAH_TO_JUZ[key] || 0;
+                    surahFailPerJuz[juz] = (surahFailPerJuz[juz] || 0) + 1;
+                }
+            }
+
+            const rombel = rombelIdx >= 0 ? (row[rombelIdx] || "") : "";
+            const tier = detectTier(rombel.toLowerCase());
+            const maxSurahFailInOneJuz = Math.max(0, ...Object.values(surahFailPerJuz));
+
+            const failReasons = [];
+            let status = "LULUS";
+            if (iqroFail >= 1) {
+                status = "REMEDIAL";
+                failReasons.push(`Iqro <80 (${iqroFail})`);
+            }
+            if (tajwidFail >= 4) {
+                status = "REMEDIAL";
+                failReasons.push(`Tajwid <80 (${tajwidFail})`);
+            }
+            if (maxSurahFailInOneJuz >= 3) {
+                status = "REMEDIAL";
+                const juzDetail = Object.entries(surahFailPerJuz)
+                    .filter(([, n]) => n >= 3)
+                    .map(([j, n]) => (j === '0' ? `Surah (${n})` : `Surah Juz ${j} (${n})`))
+                    .join(', ');
+                failReasons.push(`${juzDetail} <80`);
+            }
+            if (juzFail >= 1) {
+                status = "REMEDIAL";
+                failReasons.push(`Juz <80 (${juzFail})`);
+            }
+
+            const nextLevel = getDefaultPromotion(tier, status, rombel);
+
+            return {
+                idx: row.globalIndex,
+                name: namaIdx >= 0 ? row[namaIdx] : '-',
+                year: tahunIdx >= 0 ? row[tahunIdx] : '-',
+                semester: semIdx >= 0 ? (row[semIdx] || '') : '',
+                rombel: rombel,
+                tier: tier,
+                nextLevel: nextLevel,
+                avg: count > 0 ? parseFloat((total / count).toFixed(2)) : 0,
+                remCount: totalRemCount,
+                failReasons: failReasons,
+                status: status,
+                date: getV(row, 'Tanggal Rapot', '-'),
+                wali: getV(row, 'WALI KELAS', 'Nama Guru'),
+                rawData: row
+            };
+        });
+    }
+
+    /* =====================================================================
+       RENDER HTML RAPORT & TANDA TANGAN
+       ===================================================================== */
+    function generateSignatureHTML(tanggal) {
+        return `
+        <div style="margin-top: 40px; display: flex; justify-content: space-between; font-family: 'Plus Jakarta Sans', sans-serif;">
+            <div style="text-align: center;">
+                <p style="font-size: 10px; font-weight: bold;">Mengetahui,</p>
+                <p style="font-size: 10px; font-weight: bold; margin-bottom: 50px;">Kepala Sekolah</p>
+                <p style="font-size: 10px; font-weight: bold; border-bottom: 1px solid black; display: inline-block; padding: 0 10px;">Nurul Ikfaini, S.Pd., SD., Gr.</p>
+            </div>
+            <div style="text-align: center;">
+                <p style="font-size: 10px; font-weight: bold;">Seruway, ${escapeHtml(tanggal)}</p>
+                <p style="font-size: 10px; font-weight: bold; margin-bottom: 50px;">Koordinator Tahfizh</p>
+                <p style="font-size: 10px; font-weight: bold; border-bottom: 1px solid black; display: inline-block; padding: 0 10px; text-transform: uppercase;">NASYWA HAURA ZAYYANA, S.PD</p>
+            </div>
+        </div>`;
+    }
+
+    function getPromoBadgeStyle(status, promoText) {
+        const lower = (promoText || '').toLowerCase();
+        if (lower.startsWith('tetap')) {
+            if (status === 'LULUS') {
+                // Lulus tapi guru memilih tetap di level / rombel saat ini
+                return { border: '#92400e', text: '#92400e', bg: '#fffbeb', sub: 'Penempatan Level' };
+            }
+            return { border: '#9f1239', text: '#9f1239', bg: '#fff1f2', sub: 'Kenaikan Level' };
+        }
+        if (status === 'LULUS' || lower.startsWith('naik') || lower.startsWith('lulus')) {
+            return { border: '#065f46', text: '#065f46', bg: '#ecfdf5', sub: 'Kenaikan Level' };
+        }
+        return { border: '#9f1239', text: '#9f1239', bg: '#fff1f2', sub: 'Kenaikan Level' };
+    }
+
+    function generateReportHTML(rowData, customOverride = null) {
+        const pInfo = getEffectiveInfo(rowData.globalIndex, customOverride);
+        const photoUrl = resolvePhotoUrl(getV(rowData, 'FOTO', ''));
+        const name = pInfo.name;
+        const arName = getV(rowData, 'Nama Arab', '-');
+        const nameFontSize = name.length > 25 ? '9px' : '11px';
+
+        const assess = [];
+        for (let i = 22; i <= 114; i++) {
+            const v = parseInt(rowData[i], 10);
+            if (!isNaN(v)) assess.push({ l: headers[i], v: v, ok: v >= 80 });
+        }
+        const mid = Math.ceil(assess.length / 2);
+
+        const renderTable = (list, start) => list.map((it, i) => `
+            <tr style="background:${!it.ok ? '#fff1f2' : 'transparent'}">
+                <td style="text-align:center;width:25px;">${start + i}</td>
+                <td>${escapeHtml(it.l)}</td>
+                <td style="text-align:center;width:35px;font-weight:bold;">${it.v}</td>
+                <td style="text-align:center;width:25px;font-weight:900;color:${it.ok ? '#059669' : '#e11d48'}">${it.ok ? 'L' : 'R'}</td>
+            </tr>`).join('');
+
+        let photoBox = `<div style="width:85px;height:105px;background:#f8fafc;border:1px solid #000;display:flex;align-items:center;justify-content:center;font-size:8px;color:#94a3b8;flex-shrink:0;">FOTO</div>`;
+        if (photoUrl) {
+            photoBox = `<div style="width:85px;height:105px;border:1px solid #000;overflow:hidden;flex-shrink:0;background:#f8fafc;"><img src="${escapeHtml(photoUrl)}" style="width:100%;height:100%;object-fit:cover;" crossorigin="anonymous" onerror="this.parentElement.innerHTML='<div style=\\'width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:8px;color:#94a3b8;\\'>FOTO</div>'"></div>`;
+        }
+
+        let catatan = pInfo.catatanOverride || getV(rowData, 'Catatan Guru', '');
+        if (!catatan || catatan === '-') {
+            catatan = pInfo.status === 'LULUS'
+                ? "Masya Allah, tetap semangat menghafal ananda! Terus murajaah agar hafalan semakin mutqin."
+                : "Ananda perlu meningkatkan murajaah di rumah. Fokus perbaiki tajwid pada materi yang belum tuntas. Semangat!";
+        }
+
+        let promoHTML = '';
+        if (pInfo.showPromoBox && pInfo.nextLevel) {
+            const pStyle = getPromoBadgeStyle(pInfo.status, pInfo.nextLevel);
+            promoHTML = `
+                <div class="promo-box" style="border:1.4px solid ${pStyle.border};color:${pStyle.text};background:${pStyle.bg} !important;">
+                    <span style="font-size:6.5px;opacity:0.75;">${pStyle.sub}</span>
+                    <span>${escapeHtml(pInfo.nextLevel)}</span>
+                </div>`;
+        }
+
+        return `
+        <div class="print-page">
+            <img src="https://iili.io/fFA80TF.md.png" class="watermark" crossorigin="anonymous">
+            <div class="content-wrapper">
+                <div style="text-align:center;margin-bottom:5px;">
+                    <h2>LAPORAN HASIL BELAJAR SD INTERNATIONAL TAHFIZH QURAN</h2>
+                    <h3>TAHUN AJARAN ${escapeHtml(pInfo.year)}</h3>
+                </div>
+                <div class="top-line"></div>
+                <div style="display:flex;justify-content:space-between;gap:20px;margin-bottom:12px;z-index:20;">
+                    <table style="flex-grow:1;border:none;">
+                        <tr style="border:none;"><td style="border:none;width:100px;font-size:10px;color:#666;">Nama Santri</td><td style="border:none;width:5px;">:</td><td style="border:none;font-weight:800;font-size:${nameFontSize};text-transform:uppercase;">${escapeHtml(name)} / <span style="font-family:serif;font-size:12px;">${escapeHtml(arName)}</span></td></tr>
+                        <tr style="border:none;"><td style="border:none;font-size:9px;color:#666;">NIS / NISN</td><td style="border:none;">:</td><td style="border:none;font-size:9px;">${escapeHtml(getV(rowData, 'NIS'))} / ${escapeHtml(getV(rowData, 'NISN'))}</td></tr>
+                        <tr style="border:none;"><td style="border:none;font-size:9px;color:#666;">Rombel / Kelas</td><td style="border:none;">:</td><td style="border:none;font-size:9px;font-weight:bold;">${escapeHtml(pInfo.rombel)}</td></tr>
+                        <tr style="border:none;"><td style="border:none;font-size:9px;color:#666;">Wali Kelas</td><td style="border:none;">:</td><td style="border:none;font-size:9px;font-style:italic;font-weight:bold;">${escapeHtml(getV(rowData, 'WALI KELAS', 'Wali Kelas'))}</td></tr>
+                    </table>
+                    ${photoBox}
+                </div>
+                <div class="summary-container" style="z-index:20;">
+                    <div class="summary-box"><div class="summary-label">Hafalan Juz</div><div class="summary-value">${escapeHtml(getV(rowData, 'Jumlah Hafalan Juz'))}</div></div>
+                    <div class="summary-box"><div class="summary-label">Bacaan Iqro</div><div class="summary-value">${escapeHtml(getV(rowData, "Jumlah Bacaan Iqro'"))}</div></div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:10px;z-index:20;">
+                    <div>
+                        <h4>PENILAIAN ADAB</h4>
+                        <div style="font-size:9px;display:flex;flex-direction:column;gap:3px;padding-left:5px;">
+                            <div style="display:flex;justify-content:space-between;border-bottom:1px solid #f1f5f9;"><span>Adab & Akhlak</span><b>${escapeHtml(getV(rowData, 'ADAB DAN AKHLAK', 'B'))}</b></div>
+                            <div style="display:flex;justify-content:space-between;border-bottom:1px solid #f1f5f9;"><span>Kebersihan</span><b>${escapeHtml(getV(rowData, 'KEBERSIHAN', 'A'))}</b></div>
+                            <div style="display:flex;justify-content:space-between;border-bottom:1px solid #f1f5f9;"><span>Partisipasi Ortu</span><b>${escapeHtml(getV(rowData, 'PARTISIPASI ORANG TUA', 'A'))}</b></div>
+                            <div style="display:flex;justify-content:space-between;border-bottom:1px solid #f1f5f9;"><span>Keterlambatan</span><b>${escapeHtml(getV(rowData, 'KETERLAMBATAN', 'A'))}</b></div>
+                            <div style="display:flex;justify-content:space-between;border-bottom:1px solid #f1f5f9;"><span>Ibadah</span><b>${escapeHtml(getV(rowData, 'IBADAH', 'A'))}</b></div>
+                        </div>
+                    </div>
+                    <div>
+                        <h4>KETIDAKHADIRAN</h4>
+                        <table class="raport-table">
+                            <thead><tr><th>ALPA</th><th>SAKIT</th><th>IZIN</th><th>TOTAL</th></tr></thead>
+                            <tr style="text-align:center;font-weight:bold;">
+                                <td>${escapeHtml(getV(rowData, 'ABSEN', '0'))}</td>
+                                <td>${escapeHtml(getV(rowData, 'SAKIT', '0'))}</td>
+                                <td>${escapeHtml(getV(rowData, 'IZIN', '0'))}</td>
+                                <td style="background:rgba(236, 253, 245, 0.7) !important;">${escapeHtml(getV(rowData, 'TOTAL TIDAK HADIR', '0'))}</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                <h4 style="z-index:20;">HASIL TAHSIN & TAHFIZH</h4>
+                <div style="display:flex;gap:15px;margin-bottom:10px;z-index:20;">
+                    <div style="width:50%;"><table class="raport-table"><thead><tr><th style="width:25px;">No</th><th>Materi</th><th style="width:35px;">Nil</th><th style="width:25px;">K</th></tr></thead><tbody>${renderTable(assess.slice(0, mid), 1)}</tbody></table></div>
+                    <div style="width:50%;"><table class="raport-table"><thead><tr><th style="width:25px;">No</th><th>Materi</th><th style="width:35px;">Nil</th><th style="width:25px;">K</th></tr></thead><tbody>${renderTable(assess.slice(mid), mid + 1)}</tbody></table></div>
+                </div>
+                <div style="font-size:8px;font-weight:800;color:#94a3b8;text-transform:uppercase;margin-bottom:2px;z-index:20;">CATATAN GURU</div>
+                <div class="catatan-box">${escapeHtml(catatan)}</div>
+                <div class="status-container" style="z-index:20;">
+                    <div class="status-label">STATUS AKHIR:</div>
+                    <div class="status-box" style="background:${pInfo.status === 'LULUS' ? '#059669' : '#e11d48'} !important;">${escapeHtml(pInfo.status)}</div>
+                    ${promoHTML}
+                </div>
+                <div style="text-align:center;font-size:10px;margin-top:5px;z-index:20;">Seruway, ${escapeHtml(getV(rowData, 'Tanggal Rapot', '-'))}</div>
+                <div class="signature-row" style="z-index:20;">
+                    <div><div class="sig-title">ORANG TUA / WALI</div><div class="sig-name" style="width:120px;">&nbsp;</div></div>
+                    <div><div class="sig-title">WALI KELAS</div><div class="sig-name" style="border:none;">${escapeHtml(getV(rowData, 'WALI KELAS', '-'))}</div></div>
+                    <div><div class="sig-title">KOORDINATOR</div><div class="sig-name" style="border:none;font-size:8px;">NASYWA HAURA ZAYYANA, S.PD</div></div>
+                </div>
+            </div>
+        </div>`;
+    }
+
+    /* =====================================================================
+       FITUR REVIEW KELULUSAN & KENAIKAN LEVEL SEBELUM CETAK
+       ===================================================================== */
+    function resolveTargetRows(mode, param) {
+        const sem = document.getElementById('classPrintSemester')?.value || 'all';
+        const semIdx = getColIndex('SEMESTER', 'Semester');
+        const yrIdx = getColIndex('TAHUN AJARAN', 'Tahun Ajaran');
+        const rombelIdx = getColIndex('ROMBEL', 'Rombel');
+
+        const filterBySem = (list) => {
+            if (sem === 'all') return list;
+            return list.filter(r => `${(yrIdx >= 0 ? r[yrIdx] : '') || ''} ${(semIdx >= 0 ? r[semIdx] : '') || ''}`.replace(/\s+/g, ' ').trim() === sem);
+        };
+
+        if (mode === 'single') {
+            return activeStudentData ? [activeStudentData] : [];
+        }
+        if (mode === 'all') {
+            return filterBySem(allData.slice());
+        }
+        if (mode === 'multi') {
+            const picked = new Set(param || []);
+            return filterBySem(allData.filter(r => rombelIdx >= 0 && picked.has(r[rombelIdx])));
+        }
+        // mode === 'class'
+        return filterBySem(allData.filter(r => rombelIdx >= 0 && r[rombelIdx] === param));
+    }
+
+    function buildPromotionOptions(pInfo) {
+        const defaultNaik = getDefaultPromotion(pInfo.tier, 'LULUS', pInfo.rombel);
+        const stayLevel = getStayLevelText(pInfo.tier, pInfo.rombel);
+        const stayRombel = getStayRombelText(pInfo.rombel);
+
+        const primary = [
+            { val: defaultNaik, label: `⬆ ${defaultNaik} (Naik Level)` },
+            { val: stayLevel, label: `⏸ ${stayLevel} (Tetap di Level Saat Ini)` },
+            { val: stayRombel, label: `🏫 ${stayRombel} (Tetap di Rombel Saat Ini)` }
+        ];
+
+        const extraLevels = [
+            'Naik ke Level I',
+            'Naik ke Level II',
+            'Naik ke Level III',
+            'Naik ke Intensif',
+            'Lulus Program Intensif',
+            'Tetap di Tahsin',
+            'Tetap di Level I',
+            'Tetap di Level II',
+            'Tetap di Level III',
+            'Tetap di Intensif'
+        ].filter(opt => !primary.some(p => p.val === opt));
+
+        return { primary, extraLevels };
+    }
+
+    function openReviewModal(mode, targetParam = null, actionType = 'print') {
+        const rows = resolveTargetRows(mode, targetParam);
+        if (!rows || rows.length === 0) {
+            showToast('Tidak ada data santri yang cocok untuk direview/dicetak.', 'warning');
+            return;
+        }
+
+        // Susun draft awal dari data tersimpan atau perhitungan sistem
+        const drafts = {};
+        let allShowPromo = true;
+        rows.forEach(r => {
+            const base = processedData.find(p => p.idx === r.globalIndex);
+            if (!base) return;
+            const key = getStudentKey(base);
+            const saved = reviewOverrides[key];
+            if (saved) {
+                drafts[key] = { ...saved, dirty: true };
+                if (saved.showPromoBox === false || saved.promoMode === '__HIDE__') allShowPromo = false;
+            } else {
+                drafts[key] = {
+                    status: base.status,
+                    promoMode: 'preset',
+                    promoLabel: base.nextLevel,
+                    customText: '',
+                    showPromoBox: true,
+                    catatan: '',
+                    dirty: false
+                };
+            }
+        });
+
+        reviewContext = { mode, targetParam, actionType, rows, drafts };
+
+        // Update judul & tombol modal
+        const subtitle = document.getElementById('reviewSubtitle');
+        if (mode === 'single') {
+            const st = processedData.find(p => p.idx === rows[0].globalIndex);
+            subtitle.textContent = `Review satuan: ${st?.name || '-'} (${st?.rombel || '-'})`;
+        } else if (mode === 'class') {
+            subtitle.textContent = `Review Kelas ${targetParam} • ${rows.length} santri siap diperiksa sebelum dicetak.`;
+        } else if (mode === 'multi') {
+            subtitle.textContent = `Review ${(targetParam || []).length} Kelas Terpilih • ${rows.length} santri siap diperiksa.`;
+        } else {
+            subtitle.textContent = `Review Semua Kelas • ${rows.length} santri siap diperiksa sebelum dicetak.`;
+        }
+
+        document.getElementById('reviewSearchInput').value = '';
+        document.getElementById('reviewFilterStatus').value = 'all';
+        document.getElementById('toggleGlobalPromoBox').checked = allShowPromo;
+        document.getElementById('reviewPrintCount').textContent = rows.length;
+
+        // Tampilkan tombol PDF jika mode single
+        const pdfBtn = document.getElementById('btnReviewPdf');
+        if (mode === 'single') {
+            pdfBtn.classList.remove('hidden');
+        } else {
+            pdfBtn.classList.add('hidden');
+        }
+
+        renderReviewRows();
+        document.getElementById('reviewModal').classList.remove('hidden');
+    }
+
+    function closeReviewModal() {
+        document.getElementById('reviewModal').classList.add('hidden');
+    }
+
+    function updateReviewStats() {
+        let total = 0, lulus = 0, rem = 0, naik = 0, tetap = 0;
+        reviewContext.rows.forEach(r => {
+            const base = processedData.find(p => p.idx === r.globalIndex);
+            if (!base) return;
+            const d = reviewContext.drafts[getStudentKey(base)];
+            if (!d) return;
+            total++;
+            if (d.status === 'LULUS') lulus++; else rem++;
+            const lbl = (d.promoMode === '__CUSTOM__' ? d.customText : d.promoLabel) || '';
+            const lower = lbl.toLowerCase();
+            if (d.showPromoBox && d.promoMode !== '__HIDE__') {
+                if (lower.startsWith('tetap')) tetap++;
+                else if (lower.startsWith('naik') || lower.startsWith('lulus')) naik++;
+            }
+        });
+        document.getElementById('revStatTotal').textContent = total;
+        document.getElementById('revStatLulus').textContent = lulus;
+        document.getElementById('revStatRem').textContent = rem;
+        document.getElementById('revStatNaik').textContent = naik;
+        document.getElementById('revStatTetap').textContent = tetap;
+    }
+
+    function renderReviewRows() {
+        const container = document.getElementById('reviewListContainer');
+        const q = (document.getElementById('reviewSearchInput').value || '').toLowerCase().trim();
+        const filterStatus = document.getElementById('reviewFilterStatus').value;
+
+        updateReviewStats();
+
+        const items = reviewContext.rows.map((r, i) => {
+            const base = processedData.find(p => p.idx === r.globalIndex);
+            if (!base) return null;
+            const key = getStudentKey(base);
+            const draft = reviewContext.drafts[key];
+            return { no: i + 1, base, key, draft };
+        }).filter(Boolean).filter(item => {
+            if (q) {
+                const match = item.base.name.toLowerCase().includes(q) || item.base.rombel.toLowerCase().includes(q);
+                if (!match) return false;
+            }
+            if (filterStatus === 'LULUS' && item.draft.status !== 'LULUS') return false;
+            if (filterStatus === 'REMEDIAL' && item.draft.status !== 'REMEDIAL') return false;
+            if (filterStatus === 'EDITED' && !item.draft.dirty) return false;
+            return true;
+        });
+
+        if (!items.length) {
+            container.innerHTML = `<div class="p-8 text-center text-slate-400 font-bold text-xs">Tidak ada santri yang sesuai dengan filter pencarian.</div>`;
+            return;
+        }
+
+        container.innerHTML = items.map(({ no, base, key, draft }) => {
+            const { primary, extraLevels } = buildPromotionOptions(base);
+            const allPresetValues = new Set([...primary.map(p => p.val), ...extraLevels]);
+
+            let selectedValue = draft.promoLabel;
+            if (!draft.showPromoBox || draft.promoMode === '__HIDE__') {
+                selectedValue = '__HIDE__';
+            } else if (draft.promoMode === '__CUSTOM__' || !allPresetValues.has(draft.promoLabel)) {
+                selectedValue = '__CUSTOM__';
+            }
+
+            const isCustom = selectedValue === '__CUSTOM__';
+            const reasonBadges = base.failReasons.length
+                ? base.failReasons.map(rs => `<span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">${escapeHtml(rs)}</span>`).join('')
+                : `<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">Semua Syarat Tuntas</span>`;
+
+            const safeKeyAttr = encodeURIComponent(key);
+
+            return `
+            <div class="bg-white rounded-2xl p-4 border ${draft.dirty ? 'border-indigo-300 ring-2 ring-indigo-100' : 'border-slate-200'} shadow-sm transition">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <!-- Info Santri -->
+                    <div class="flex-1 min-w-0">
+                        <div class="flex flex-wrap items-center gap-2 mb-1">
+                            <span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-black inline-flex items-center justify-center">${no}</span>
+                            <h4 class="font-black text-slate-900 text-sm uppercase truncate">${escapeHtml(base.name)}</h4>
+                            <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-[10px] font-extrabold uppercase">${escapeHtml(base.rombel)}</span>
+                            ${draft.dirty ? `<span class="px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-700 text-[10px] font-black uppercase">Diedit Guru</span>` : ''}
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 font-semibold">
+                            <span>Rata-rata: <b class="text-slate-800">${base.avg}</b></span>
+                            <span>•</span>
+                            <span>Materi &lt;80: <b class="${base.remCount > 0 ? 'text-rose-600' : 'text-emerald-600'}">${base.remCount}</b></span>
+                            <span>•</span>
+                            <span>Sistem: <b class="${base.status === 'LULUS' ? 'text-emerald-600' : 'text-rose-600'}">${base.status}</b></span>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 mt-2">
+                            ${reasonBadges}
+                        </div>
+                    </div>
+
+                    <!-- Kontrol Status & Kenaikan Level -->
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-start gap-2.5 lg:w-[540px] shrink-0">
+                        <!-- Pilih Status Kelulusan -->
+                        <div class="sm:w-36">
+                            <label class="block text-[9px] font-black uppercase text-slate-400 tracking-wider mb-1">Status Kelulusan</label>
+                            <div class="grid grid-cols-2 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 p-0.5">
+                                <button type="button" onclick="setDraftStatus('${safeKeyAttr}', 'LULUS')" class="py-2 text-[10px] font-black rounded-lg transition cursor-pointer ${draft.status === 'LULUS' ? 'bg-emerald-600 text-white shadow' : 'text-slate-500 hover:text-slate-800'}">LULUS</button>
+                                <button type="button" onclick="setDraftStatus('${safeKeyAttr}', 'REMEDIAL')" class="py-2 text-[10px] font-black rounded-lg transition cursor-pointer ${draft.status === 'REMEDIAL' ? 'bg-rose-600 text-white shadow' : 'text-slate-500 hover:text-slate-800'}">REM</button>
+                            </div>
+                        </div>
+
+                        <!-- Pilih Kenaikan Level / Tetap di Level atau Rombel -->
+                        <div class="flex-1">
+                            <label class="block text-[9px] font-black uppercase text-slate-400 tracking-wider mb-1">Keputusan Kenaikan Level / Rombel</label>
+                            <select onchange="setDraftPromo('${safeKeyAttr}', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-extrabold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500/30">
+                                <optgroup label="Pilihan Utama Santri Ini">
+                                    ${primary.map(p => `<option value="${escapeHtml(p.val)}" ${selectedValue === p.val ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('')}
+                                </optgroup>
+                                <optgroup label="Pilihan Level Lainnya">
+                                    ${extraLevels.map(opt => `<option value="${escapeHtml(opt)}" ${selectedValue === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('')}
+                                </optgroup>
+                                <optgroup label="Opsi Khusus">
+                                    <option value="__CUSTOM__" ${selectedValue === '__CUSTOM__' ? 'selected' : ''}>✎ Ketik Keterangan Sendiri...</option>
+                                    <option value="__HIDE__" ${selectedValue === '__HIDE__' ? 'selected' : ''}>✕ Sembunyikan Box Kenaikan Level</option>
+                                </optgroup>
+                            </select>
+                            ${isCustom ? `
+                                <input type="text" value="${escapeHtml(draft.customText || (draft.promoMode === '__CUSTOM__' ? '' : draft.promoLabel))}"
+                                    oninput="setDraftCustomText('${safeKeyAttr}', this.value)"
+                                    placeholder="Contoh: Naik ke Level II - Rombel B"
+                                    class="mt-1.5 w-full px-3 py-1.5 rounded-lg border border-indigo-300 bg-indigo-50/40 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-indigo-400">
+                            ` : ''}
+                        </div>
+
+                        <!-- Reset Per Santri -->
+                        ${draft.dirty ? `
+                            <div class="sm:pt-5 flex items-center">
+                                <button type="button" onclick="resetSingleDraft('${safeKeyAttr}')" title="Kembalikan ke otomatis" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-black cursor-pointer w-full sm:w-auto">↺</button>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function setDraftStatus(encodedKey, newStatus) {
+        const key = decodeURIComponent(encodedKey);
+        const draft = reviewContext.drafts[key];
+        const row = reviewContext.rows.find(r => {
+            const b = processedData.find(p => p.idx === r.globalIndex);
+            return b && getStudentKey(b) === key;
+        });
+        const base = row ? processedData.find(p => p.idx === row.globalIndex) : null;
+        if (!draft || !base) return;
+
+        draft.status = newStatus;
+        // Otomatis sesuaikan saran kenaikan jika belum custom/hidden
+        if (draft.promoMode !== '__CUSTOM__' && draft.promoMode !== '__HIDE__') {
+            draft.promoLabel = getDefaultPromotion(base.tier, newStatus, base.rombel);
+        }
+        draft.dirty = isDraftDifferentFromBase(draft, base);
+        renderReviewRows();
+    }
+
+    function setDraftPromo(encodedKey, value) {
+        const key = decodeURIComponent(encodedKey);
+        const draft = reviewContext.drafts[key];
+        const row = reviewContext.rows.find(r => {
+            const b = processedData.find(p => p.idx === r.globalIndex);
+            return b && getStudentKey(b) === key;
+        });
+        const base = row ? processedData.find(p => p.idx === row.globalIndex) : null;
+        if (!draft || !base) return;
+
+        if (value === '__HIDE__') {
+            draft.promoMode = '__HIDE__';
+            draft.showPromoBox = false;
+        } else if (value === '__CUSTOM__') {
+            draft.promoMode = '__CUSTOM__';
+            draft.showPromoBox = true;
+            if (!draft.customText) draft.customText = draft.promoLabel || '';
+        } else {
+            draft.promoMode = 'preset';
+            draft.promoLabel = value;
+            draft.showPromoBox = true;
+        }
+        draft.dirty = isDraftDifferentFromBase(draft, base);
+        renderReviewRows();
+    }
+
+    function setDraftCustomText(encodedKey, text) {
+        const key = decodeURIComponent(encodedKey);
+        const draft = reviewContext.drafts[key];
+        if (!draft) return;
+        draft.promoMode = '__CUSTOM__';
+        draft.customText = text;
+        draft.showPromoBox = true;
+        draft.dirty = true;
+        updateReviewStats();
+    }
+
+    function isDraftDifferentFromBase(draft, base) {
+        if (draft.status !== base.status) return true;
+        if (!draft.showPromoBox || draft.promoMode === '__HIDE__') return true;
+        if (draft.promoMode === '__CUSTOM__') return true;
+        if (draft.promoLabel !== base.nextLevel) return true;
+        return false;
+    }
+
+    function resetSingleDraft(encodedKey) {
+        const key = decodeURIComponent(encodedKey);
+        const row = reviewContext.rows.find(r => {
+            const b = processedData.find(p => p.idx === r.globalIndex);
+            return b && getStudentKey(b) === key;
+        });
+        const base = row ? processedData.find(p => p.idx === row.globalIndex) : null;
+        if (!base) return;
+
+        reviewContext.drafts[key] = {
+            status: base.status,
+            promoMode: 'preset',
+            promoLabel: base.nextLevel,
+            customText: '',
+            showPromoBox: true,
+            catatan: '',
+            dirty: false
+        };
+        renderReviewRows();
+    }
+
+    function toggleAllPromoVisibility(visible) {
+        reviewContext.rows.forEach(r => {
+            const base = processedData.find(p => p.idx === r.globalIndex);
+            if (!base) return;
+            const key = getStudentKey(base);
+            const draft = reviewContext.drafts[key];
+            if (!draft) return;
+            draft.showPromoBox = visible;
+            if (!visible) {
+                draft.promoMode = '__HIDE__';
+            } else if (draft.promoMode === '__HIDE__') {
+                draft.promoMode = 'preset';
+                if (!draft.promoLabel) draft.promoLabel = getDefaultPromotion(base.tier, draft.status, base.rombel);
+            }
+            draft.dirty = isDraftDifferentFromBase(draft, base);
+        });
+        renderReviewRows();
+    }
+
+    function applyBulkPromotion(type) {
+        reviewContext.rows.forEach(r => {
+            const base = processedData.find(p => p.idx === r.globalIndex);
+            if (!base) return;
+            const key = getStudentKey(base);
+            const draft = reviewContext.drafts[key];
+            if (!draft) return;
+
+            draft.showPromoBox = true;
+            draft.promoMode = 'preset';
+            if (type === 'auto') {
+                draft.promoLabel = getDefaultPromotion(base.tier, draft.status, base.rombel);
+            } else if (type === 'stay_level') {
+                draft.promoLabel = getStayLevelText(base.tier, base.rombel);
+            } else if (type === 'stay_rombel') {
+                draft.promoLabel = getStayRombelText(base.rombel);
+            }
+            draft.dirty = isDraftDifferentFromBase(draft, base);
+        });
+        document.getElementById('toggleGlobalPromoBox').checked = true;
+        renderReviewRows();
+        const labels = {
+            auto: 'Semua santri disesuaikan otomatis sesuai status kelulusan.',
+            stay_level: 'Semua santri diatur Tetap di Level Saat Ini.',
+            stay_rombel: 'Semua santri diatur Tetap di Rombel Saat Ini.'
+        };
+        showToast(labels[type] || 'Pilihan massal diterapkan.', 'info');
+    }
+
+    function resetCurrentReviewBatch() {
+        reviewContext.rows.forEach(r => {
+            const base = processedData.find(p => p.idx === r.globalIndex);
+            if (!base) return;
+            const key = getStudentKey(base);
+            reviewContext.drafts[key] = {
+                status: base.status,
+                promoMode: 'preset',
+                promoLabel: base.nextLevel,
+                customText: '',
+                showPromoBox: true,
+                catatan: '',
+                dirty: false
+            };
+        });
+        document.getElementById('toggleGlobalPromoBox').checked = true;
+        renderReviewRows();
+        showToast('Daftar review dikembalikan ke data otomatis.', 'info');
+    }
+
+    function commitDraftsToOverrides() {
+        reviewContext.rows.forEach(r => {
+            const base = processedData.find(p => p.idx === r.globalIndex);
+            if (!base) return;
+            const key = getStudentKey(base);
+            const draft = reviewContext.drafts[key];
+            if (!draft) return;
+
+            if (isDraftDifferentFromBase(draft, base)) {
+                reviewOverrides[key] = {
+                    status: draft.status,
+                    promoMode: draft.promoMode,
+                    promoLabel: draft.promoLabel,
+                    customText: draft.customText,
+                    showPromoBox: draft.showPromoBox,
+                    catatan: draft.catatan || ''
+                };
+            } else {
+                delete reviewOverrides[key];
+            }
+        });
+        saveOverrides();
+
+        // Segarkan preview raport jika sedang terbuka
+        if (activeStudentData && !document.getElementById('reportContainer').classList.contains('hidden')) {
+            document.getElementById('reportWrapper').innerHTML = generateReportHTML(activeStudentData);
+            setTimeout(applyAutoFit, 50);
+        }
+    }
+
+    function commitReviewAndClose() {
+        commitDraftsToOverrides();
+        closeReviewModal();
+        showToast('Hasil review kelulusan berhasil disimpan.', 'success');
+    }
+
+    function commitReviewAndPDF() {
+        commitDraftsToOverrides();
+        closeReviewModal();
+        savePDF();
+    }
+
+    function commitReviewAndPrint() {
+        commitDraftsToOverrides();
+        const rowsToPrint = reviewContext.rows.slice();
+        closeReviewModal();
+        executePrintRows(rowsToPrint);
+    }
+
+    /* =====================================================================
+       FUNGSI CETAK & EXPORT PDF
+       ===================================================================== */
+    function executePrintRows(data) {
+        if (!data || data.length === 0) {
+            showToast('Tidak ada data yang cocok untuk dicetak.', 'warning');
+            return;
+        }
+        const css = document.getElementById('main-report-styles').innerHTML;
+        const content = data.map(r => {
+            try { return generateReportHTML(r); }
+            catch (e) { console.error('Row render error:', e); return ''; }
+        }).filter(Boolean).join('');
+
+        if (!content) {
+            showToast('Gagal merender data raport santri.', 'error');
+            return;
+        }
+
+        const win = window.open('', '_blank');
+        if (!win) {
+            // Fallback cetak langsung di halaman jika popup diblokir browser
+            showToast('Popup diblokir browser. Membuka dialog cetak langsung...', 'info');
+            const fallback = document.getElementById('inlinePrintFallback');
+            fallback.innerHTML = content;
+            document.body.classList.add('inline-printing');
+            setTimeout(() => {
+                window.print();
+                setTimeout(() => {
+                    document.body.classList.remove('inline-printing');
+                    fallback.innerHTML = '';
+                }, 500);
+            }, 250);
+            return;
+        }
+
+        const bar = `
+        <div style="position:fixed;top:12px;right:12px;display:flex;gap:8px;z-index:9999;" class="no-print">
+            <button onclick="window.print()" style="padding:10px 18px;border-radius:10px;background:#059669;color:white;font-weight:800;border:none;cursor:pointer;font-size:12px;box-shadow:0 6px 15px rgba(5,150,105,0.35);">🖨 Cetak Sekarang (${data.length})</button>
+            <button onclick="window.close()" style="padding:10px 16px;border-radius:10px;background:#475569;color:white;font-weight:800;border:none;cursor:pointer;font-size:12px;">✕ Tutup</button>
+        </div>`;
+
+        win.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Cetak Raport Tahfizh (${data.length} Santri)</title><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"><style>${css} body { background: #e2e8f0; display: flex; flex-direction: column; align-items: center; padding: 20px 0; } .print-page { margin-bottom: 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.18); } @media print { body { background: white !important; padding: 0 !important; display: block !important; } .print-page { margin: 0 !important; box-shadow: none !important; } }</style></head><body>${bar}${content}</body></html>`);
+        win.document.close();
+    }
+
+    function applyAutoFit() {
+        const wrapper = document.getElementById('reportWrapper');
+        const pages = document.querySelectorAll('#reportWrapper .print-page');
+        if (!pages.length) return;
+
+        if (window.innerWidth > 768) {
+            pages.forEach(p => {
+                p.style.transform = 'none';
+                p.style.margin = '0 auto 30px auto';
+            });
+            wrapper.style.height = 'auto';
+            return;
+        }
+        const wrapperWidth = window.innerWidth;
+        const targetWidth = 210 * 3.78;
+        const scale = (wrapperWidth - 20) / targetWidth;
+        pages.forEach(p => {
+            p.style.transform = `scale(${scale})`;
+        });
+        const scaledHeight = (297 * 3.78) * scale;
+        wrapper.style.height = `${(scaledHeight + 20) * pages.length}px`;
+    }
+
+    function showReport(rowData) {
+        activeStudentData = rowData;
+        document.getElementById('reportWrapper').innerHTML = generateReportHTML(rowData);
+        document.getElementById('dashboard').classList.add('hidden');
+        document.getElementById('reportContainer').classList.remove('hidden');
+        setTimeout(applyAutoFit, 50);
+        window.scrollTo(0, 0);
+    }
+
+    function closeReport() {
+        document.getElementById('reportContainer').classList.add('hidden');
+        document.getElementById('dashboard').classList.remove('hidden');
+    }
+
+    async function savePDF() {
+        const el = document.querySelector('#reportWrapper .print-page');
+        if (!el || !activeStudentData) return;
+
+        const btn = document.getElementById('floatingPdfBtn');
+        const oldContent = btn.innerHTML;
+        btn.innerHTML = "<span>...</span>";
+        showToast('Menyiapkan file PDF raport...', 'info');
+
+        const prevTransform = el.style.transform;
+        el.style.transform = 'none';
+        try {
+            const canvas = await html2canvas(el, {
+                scale: 2,
+                useCORS: true,
+                allowTaint: true,
+                windowWidth: el.scrollWidth
+            });
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            const pageW = 210;
+            const pageH = 297;
+            const imgW = pageW;
+            const imgH = canvas.height * imgW / canvas.width;
+            const imgData = canvas.toDataURL('image/jpeg', 0.95);
+
+            if (imgH <= pageH + 0.5) {
+                pdf.addImage(imgData, 'JPEG', 0, 0, imgW, imgH);
+            } else {
+                const pxPerMm = canvas.width / pageW;
+                const sliceHpx = pageH * pxPerMm;
+                let y = 0;
+                let pageNum = 0;
+                while (y < canvas.height) {
+                    const sh = Math.min(sliceHpx, canvas.height - y);
+                    const c2 = document.createElement('canvas');
+                    c2.width = canvas.width;
+                    c2.height = sh;
+                    const ctx = c2.getContext('2d');
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(0, 0, c2.width, c2.height);
+                    ctx.drawImage(canvas, 0, y, canvas.width, sh, 0, 0, canvas.width, sh);
+                    const part = c2.toDataURL('image/jpeg', 0.95);
+                    if (pageNum > 0) pdf.addPage();
+                    pdf.addImage(part, 'JPEG', 0, 0, imgW, sh / pxPerMm);
+                    y += sh;
+                    pageNum++;
+                }
+            }
+            const safeName = getV(activeStudentData, ['NAMA', 'Nama Siswa'], 'Santri').replace(/[^\w\s-]/g, '').trim();
+            pdf.save(`Raport-${safeName}.pdf`);
+            showToast('PDF berhasil diunduh.', 'success');
+        } catch (err) {
+            console.error("PDF Error:", err);
+            showToast('Gagal membuat PDF. Coba gunakan tombol Cetak -> Save as PDF.', 'error');
+        } finally {
+            el.style.transform = prevTransform;
+            btn.innerHTML = oldContent;
+            setTimeout(applyAutoFit, 50);
+        }
+    }
+
+    function printTable(elementId, title) {
+        const el = document.getElementById(elementId);
+        if (!el) return;
+        const content = el.innerHTML;
+        const styles = `
+            <style>
+                body { font-family: 'Plus Jakarta Sans', sans-serif; padding: 20px; }
+                .raport-table { border-collapse: collapse; width: 100%; border: 1px solid #000; }
+                .raport-table th { background: #0F9D58; color: white; padding: 8px; border: 1px solid #000; font-size: 10px; }
+                .raport-table td { padding: 6px; border: 1px solid #000; font-size: 9px; text-align: center; }
+                h2 { text-transform: uppercase; text-align: center; margin-bottom: 5px; }
+                .no-print { display: none !important; }
+                .h-1 { height: 4px; background: #0F9D58; width: 100%; margin: 15px 0; }
+                .leger-table { border-collapse: collapse; width: 100%; }
+                .leger-table th, .leger-table td { border: 1px solid black; padding: 4px; font-size: 8px; white-space: nowrap; }
+                .leger-table th { background: #0F9D58; color: white; }
+                .toolbar { position: fixed; top: 10px; right: 10px; display: flex; gap: 8px; z-index: 9999; }
+                .toolbar button { padding: 8px 16px; border-radius: 8px; font-weight: bold; font-size: 12px; cursor: pointer; border: none; }
+                .btn-print { background: #059669; color: white; }
+                .btn-back { background: #64748b; color: white; }
+                @media print { .toolbar { display: none !important; } }
+            </style>`;
+        const win = window.open('', '_blank');
+        if (!win) {
+            showToast('Popup diblokir browser. Izinkan popup untuk mencetak tabel.', 'warning');
+            return;
+        }
+        const bar = `<div class="toolbar"><button class="btn-print" onclick="window.print()">🖨 Cetak</button><button class="btn-back" onclick="window.close()">✕ Tutup</button></div>`;
+        win.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>${escapeHtml(title)}</title><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">${styles}</head><body>${bar}${content}</body></html>`);
+        win.document.close();
+    }
+
+    /* =====================================================================
+       MODAL PILIH KELAS & SEMUA KELAS (MENGARAH KE REVIEW KELULUSAN)
+       ===================================================================== */
+    function populateSemesterSelect() {
+        const semIdx = getColIndex('SEMESTER', 'Semester');
+        const yrIdx = getColIndex('TAHUN AJARAN', 'Tahun Ajaran');
+        const semSel = document.getElementById('classPrintSemester');
+        if (!semSel) return;
+
+        const sems = [...new Set(allData.map(r =>
+            `${(yrIdx >= 0 ? r[yrIdx] : '') || ''} ${(semIdx >= 0 ? r[semIdx] : '') || ''}`.replace(/\s+/g, ' ').trim()
+        ))].filter(s => s && s.length > 1).sort().reverse();
+
+        let opts = sems.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+        opts += '<option value="all">Semua Semester</option>';
+        semSel.innerHTML = opts;
+
+        // Default ke tahun ajaran yang sedang dipilih di dashboard jika cocok
+        const activeYear = document.getElementById('selectTahun')?.value;
+        if (activeYear) {
+            const match = sems.find(s => s.startsWith(activeYear));
+            if (match) semSel.value = match;
+        }
+    }
+
+    function openClassSelector() {
+        if (!allData.length) {
+            showToast('Data belum selesai dimuat.', 'warning');
+            return;
+        }
+        document.getElementById('classModalTitle').textContent = 'Pilih Kelas Untuk Cetak';
+        const cl = document.getElementById('classList');
+        cl.innerHTML = '';
+        populateSemesterSelect();
+
+        const rombelIdx = getColIndex('ROMBEL', 'Rombel');
+        const rombels = [...new Set(allData.map(r => rombelIdx >= 0 ? r[rombelIdx] : ''))].filter(Boolean).sort();
+
+        const toolbar = document.createElement('div');
+        toolbar.className = 'flex gap-2 mb-3 items-center justify-between px-1';
+        toolbar.innerHTML = `
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
+                <input type="checkbox" id="chkSelectAllKelas" class="w-4 h-4 accent-emerald-600">
+                <span>PILIH SEMUA</span>
+            </label>
+            <button id="btnCetakTerpilih" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl font-black text-[11px] uppercase active:scale-95 cursor-pointer">Review & Cetak Terpilih</button>
+        `;
+        cl.appendChild(toolbar);
+
+        rombels.forEach(cn => {
+            const wrap = document.createElement('label');
+            wrap.className = "flex items-center gap-3 w-full text-left p-3 rounded-2xl bg-slate-50 font-black uppercase text-xs border-2 border-transparent hover:border-emerald-500 cursor-pointer";
+            wrap.innerHTML = `
+                <input type="checkbox" class="kelas-chk w-4 h-4 accent-emerald-600" value="${escapeHtml(cn)}">
+                <span class="flex-1 text-slate-800">${escapeHtml(cn)}</span>
+                <button type="button" data-kelas="${escapeHtml(cn)}" class="btn-print-one bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-[10px] font-black cursor-pointer">REVIEW & CETAK</button>
+            `;
+            cl.appendChild(wrap);
+        });
+
+        cl.querySelectorAll('.btn-print-one').forEach(btn => {
+            btn.onclick = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const kelas = btn.dataset.kelas;
+                closeModal();
+                openReviewModal('class', kelas, 'print');
+            };
+        });
+
+        document.getElementById('chkSelectAllKelas').onchange = (e) => {
+            cl.querySelectorAll('.kelas-chk').forEach(c => { c.checked = e.target.checked; });
+        };
+
+        document.getElementById('btnCetakTerpilih').onclick = () => {
+            const picked = [...cl.querySelectorAll('.kelas-chk:checked')].map(c => c.value);
+            if (!picked.length) {
+                showToast('Pilih minimal satu kelas terlebih dahulu.', 'warning');
+                return;
+            }
+            closeModal();
+            openReviewModal('multi', picked, 'print');
+        };
+
+        document.getElementById('modalOverlay').classList.remove('hidden');
+    }
+
+    function openAllClassSelector() {
+        if (!allData.length) {
+            showToast('Data belum selesai dimuat.', 'warning');
+            return;
+        }
+        document.getElementById('classModalTitle').textContent = 'Cetak Semua Kelas';
+        const cl = document.getElementById('classList');
+        cl.innerHTML = '';
+        populateSemesterSelect();
+
+        const btn = document.createElement('button');
+        btn.className = "w-full text-center p-4 rounded-2xl bg-rose-50 font-black uppercase text-xs active:bg-rose-100 transition-colors border-2 border-rose-300 hover:border-rose-500 text-rose-700 cursor-pointer";
+        btn.textContent = "▶ REVIEW KELULUSAN & CETAK SEMUA KELAS";
+        btn.onclick = () => {
+            closeModal();
+            openReviewModal('all', null, 'print');
+        };
+        cl.appendChild(btn);
+        document.getElementById('modalOverlay').classList.remove('hidden');
+    }
+
+    function closeModal() {
+        document.getElementById('modalOverlay').classList.add('hidden');
+    }
+
+    /* =====================================================================
+       MODAL LEGER NILAI
+       ===================================================================== */
+    function openLegerModal() {
+        if (!allData.length) { showToast('Data belum selesai dimuat.', 'warning'); return; }
+        const year = document.getElementById('selectTahun').value;
+        document.getElementById('legerYearFilter').value = year;
+        updateLegerTable();
+        document.getElementById('legerModal').classList.remove('hidden');
+    }
+
+    function closeLegerModal() {
+        document.getElementById('legerModal').classList.add('hidden');
+    }
+
+    function updateLegerTable() {
+        const y = document.getElementById('legerYearFilter').value;
+        const cat = document.getElementById('legerClassFilter').value;
+        document.querySelector('.leger-period-text').textContent = y;
+        document.querySelector('.leger-class-text').textContent = cat === 'all' ? 'Semua' : cat;
+
+        let list = processedData.filter(d => d.year === y).map(d => getEffectiveInfo(d.idx));
+        if (cat !== 'all') list = list.filter(d => d.rombel === cat);
+        list.sort((a, b) => b.avg - a.avg);
+
+        const subjectIndices = [];
+        for (let i = 22; i <= 114; i++) {
+            if (headers[i]) {
+                const hasData = list.some(d => !isNaN(parseInt(d.rawData[i], 10)));
+                if (hasData) subjectIndices.push(i);
+            }
+        }
+
+        document.getElementById('legerHead').innerHTML = `
+            <tr>
+                <th>No</th>
+                <th>Nama Siswa</th>
+                <th>Wali Kelas</th>
+                <th>Kelas</th>
+                ${subjectIndices.map(idx => `<th>${escapeHtml(headers[idx])}</th>`).join('')}
+                <th>Rata-rata</th>
+                <th>Kelulusan</th>
+                <th>Kenaikan Level</th>
+            </tr>`;
+
+        document.getElementById('legerBody').innerHTML = list.map((d, i) => `
+            <tr>
+                <td style="text-align:center;">${i + 1}</td>
+                <td style="font-weight:bold; text-align:left;">${escapeHtml(d.name)}</td>
+                <td>${escapeHtml(d.wali)}</td>
+                <td style="text-align:center;">${escapeHtml(d.rombel)}</td>
+                ${subjectIndices.map(idx => `<td style="text-align:center;">${escapeHtml(d.rawData[idx] || '-')}</td>`).join('')}
+                <td style="text-align:center; font-weight:bold;">${d.avg}</td>
+                <td style="text-align:center; font-weight:bold; color:${d.status === 'LULUS' ? '#059669' : '#dc2626'};">${escapeHtml(d.status)}</td>
+                <td style="text-align:left; font-weight:bold;">${escapeHtml(d.showPromoBox ? d.nextLevel : '-')}</td>
+            </tr>`).join('');
+
+        const lastDate = list[0]?.date || '-';
+        document.getElementById('legerSignature').innerHTML = generateSignatureHTML(lastDate);
+    }
+
+    /* =====================================================================
+       MODAL STATISTIK & DETAIL KELAS + EXPORT XLS
+       ===================================================================== */
+    function openStatsModal() {
+        if (!allData.length) { showToast('Data belum selesai dimuat.', 'warning'); return; }
+        const year = document.getElementById('selectTahun').value;
+        document.getElementById('statsYearFilter').value = year;
+        backToStats();
+        updateStatsTable();
+        document.getElementById('statsModal').classList.remove('hidden');
+    }
+
+    function closeStatsModal() {
+        document.getElementById('statsModal').classList.add('hidden');
+    }
+
+    function updateStatsTable() {
+        const y = document.getElementById('statsYearFilter').value;
+        document.querySelector('.stats-period-text').textContent = y;
+
+        const rombels = [...new Set(processedData.map(d => d.rombel))].sort();
+        const statsData = rombels.map(r => {
+            const classData = processedData.filter(d => d.rombel === r && d.year === y).map(d => getEffectiveInfo(d.idx));
+            if (!classData.length) return null;
+            const lulus = classData.filter(d => d.status === 'LULUS').length;
+            const rem = classData.length - lulus;
+            const perc = (lulus / classData.length) * 100;
+            return { rombel: r, wali: classData[0].wali, lulus, rem, perc };
+        }).filter(Boolean).sort((a, b) => b.perc - a.perc);
+
+        document.getElementById('statsBody').innerHTML = statsData.map((d, i) => {
+            const isRed = d.perc <= 50;
+            const rowStyle = isRed ? 'style="background-color: #fecaca !important;"' : '';
+            return `
+                <tr ${rowStyle} data-rombel="${escapeHtml(d.rombel)}" onclick="showClassDetail(this.dataset.rombel)" class="cursor-pointer hover:bg-emerald-50">
+                    <td style="text-align:center;">${i + 1}</td>
+                    <td style="font-weight:bold; text-align:left;">${escapeHtml(d.wali)} (${escapeHtml(d.rombel)})</td>
+                    <td style="text-align:center;color:green;font-weight:bold;">${d.lulus}</td>
+                    <td style="text-align:center;color:red;font-weight:bold;">${d.rem}</td>
+                    <td style="text-align:center;font-weight:900;">${d.perc.toFixed(0)}%</td>
+                </tr>`;
+        }).join('');
+
+        const lastDate = processedData.filter(d => d.year === y)[0]?.date || '-';
+        document.getElementById('statsSignature').innerHTML = generateSignatureHTML(lastDate);
+    }
+
+    function showClassDetail(rombel) {
+        const y = document.getElementById('statsYearFilter').value;
+        currentDetailRombel = rombel;
+        const list = processedData.filter(d => d.year === y && d.rombel === rombel).map(d => getEffectiveInfo(d.idx));
+        const wali = list[0]?.wali || '-';
+        const rows = list.sort((a, b) => b.avg - a.avg);
+
+        const html = `
+            <div class="text-center mb-4">
+                <h2 class="text-xl font-bold uppercase">Detail Kelas ${escapeHtml(rombel)}</h2>
+                <p class="text-sm font-bold">Wali Kelas: ${escapeHtml(wali)} | Periode: ${escapeHtml(y)}</p>
+                <div class="h-1 bg-emerald-600 w-full mt-3"></div>
+            </div>
+            <table class="raport-table min-w-full">
+                <thead><tr>
+                    <th style="width:40px;">No</th>
+                    <th>Nama Siswa</th>
+                    <th style="width:80px;">Jumlah Remedial</th>
+                    <th style="width:80px;">Rata-rata</th>
+                    <th style="width:90px;">Kelulusan</th>
+                    <th>Keterangan Naik Level</th>
+                </tr></thead>
+                <tbody>
+                    ${rows.map((d, i) => `
+                        <tr onclick="showReportById(${d.idx})" style="cursor:pointer;">
+                            <td style="text-align:center;">${i + 1}</td>
+                            <td style="font-weight:bold;text-align:left;text-transform:uppercase;">${escapeHtml(d.name)}</td>
+                            <td style="text-align:center;font-weight:bold;color:${d.remCount > 0 ? '#dc2626' : '#059669'};">${d.remCount}</td>
+                            <td style="text-align:center;font-weight:bold;">${d.avg}</td>
+                            <td style="text-align:center;font-weight:900;color:${d.status === 'LULUS' ? '#059669' : '#dc2626'};">${escapeHtml(d.status)}</td>
+                            <td style="text-align:left;font-size:9px;">${escapeHtml(d.showPromoBox ? d.nextLevel : '-')}</td>
+                        </tr>`).join('')}
+                </tbody>
+            </table>
+            <p class="text-[10px] mt-3 italic text-slate-500 no-print">* Klik baris siswa untuk membuka raport.</p>
+        `;
+        document.getElementById('statsDetailArea').innerHTML = html;
+        document.getElementById('statsMainArea').classList.add('hidden');
+        document.getElementById('statsDetailArea').classList.remove('hidden');
+        document.getElementById('statsDetailBar').classList.remove('hidden');
+    }
+
+    function backToStats() {
+        document.getElementById('statsMainArea').classList.remove('hidden');
+        document.getElementById('statsDetailArea').classList.add('hidden');
+        document.getElementById('statsDetailBar').classList.add('hidden');
+    }
+
+    function tableToXLS(htmlContent, filename) {
+        const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"></head><body>${htmlContent}</body></html>`;
+        const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename + '.xls';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }, 100);
+    }
+
+    function downloadStatsXLS() {
+        const y = document.getElementById('statsYearFilter').value;
+        const rombels = [...new Set(processedData.filter(d => d.year === y).map(d => d.rombel))].sort();
+        let html = `<h3>Rekap Semua Kelas - ${escapeHtml(y)}</h3>`;
+        rombels.forEach(r => {
+            const list = processedData.filter(d => d.year === y && d.rombel === r).map(d => getEffectiveInfo(d.idx));
+            if (!list.length) return;
+            const wali = list[0].wali;
+            const sorted = list.sort((a, b) => b.avg - a.avg);
+            html += `<h4>Kelas: ${escapeHtml(r)} - Wali: ${escapeHtml(wali)}</h4>
+            <table border="1" cellpadding="4" cellspacing="0">
+                <tr style="background:#0F9D58;color:white;"><th>No</th><th>Nama Siswa</th><th>Jumlah Remedial</th><th>Rata-rata</th><th>Kelulusan</th><th>Keterangan Naik Level</th></tr>
+                ${sorted.map((d, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(d.name)}</td><td>${d.remCount}</td><td>${d.avg}</td><td>${escapeHtml(d.status)}</td><td>${escapeHtml(d.showPromoBox ? d.nextLevel : '-')}</td></tr>`).join('')}
+            </table><br/>`;
+        });
+        tableToXLS(html, `Statistik-Semua-Kelas-${y}`);
+    }
+
+    function downloadDetailXLS() {
+        if (!currentDetailRombel) return;
+        const y = document.getElementById('statsYearFilter').value;
+        const html = document.getElementById('statsDetailArea').innerHTML;
+        tableToXLS(html, `Detail-${currentDetailRombel}-${y}`);
+    }
+
+    /* =====================================================================
+       MODAL PERINGKAT / JUARA KELAS
+       ===================================================================== */
+    function openRankingModal() {
+        if (!allData.length) { showToast('Data belum selesai dimuat.', 'warning'); return; }
+        const year = document.getElementById('selectTahun').value;
+        document.getElementById('rankYearFilter').value = year;
+        updateRankingTable();
+        document.getElementById('rankingModal').classList.remove('hidden');
+    }
+
+    function closeRankingModal() {
+        document.getElementById('rankingModal').classList.add('hidden');
+    }
+
+    function updateRankingTable() {
+        const y = document.getElementById('rankYearFilter').value;
+        const cat = document.getElementById('rankCategory').value;
+        document.querySelector('.rank-category-text').textContent = cat === 'all' ? 'Semua Kelas' : cat;
+
+        let list = processedData.filter(d => d.year === y);
+        if (cat !== 'all') list = list.filter(d => d.rombel === cat);
+        list.sort((a, b) => b.avg - a.avg);
+
+        document.getElementById('rankingBody').innerHTML = list.map((d, i) => `
+            <tr onclick="showReportById(${d.idx})" class="cursor-pointer hover:bg-slate-50">
+                <td style="text-align:center;">${i + 1}</td>
+                <td style="font-weight:bold; text-transform:uppercase; text-align:left;">${escapeHtml(d.name)}</td>
+                <td style="text-align:center; font-size:10px;">${escapeHtml(d.rombel)}</td>
+                <td style="text-align:center; font-weight:bold;">${d.avg}</td>
+                <td style="text-align:center; font-weight:900; color:#b45309;">${i + 1}</td>
+            </tr>`).join('');
+
+        const lastDate = list[0]?.date || '-';
+        document.getElementById('rankSignature').innerHTML = generateSignatureHTML(lastDate);
+    }
+
+    /* =====================================================================
+       PENCARIAN SANTRI & INISIALISASI EVENT
+       ===================================================================== */
+    document.getElementById('inputNama').addEventListener('input', (e) => {
+        const v = e.target.value.toLowerCase().trim();
+        const s = document.getElementById('suggestions');
+        if (v.length < 1) {
+            s.classList.add('hidden');
+            return;
+        }
+        const y = document.getElementById('selectTahun').value;
+        const namaIdx = getColIndex('NAMA', 'Nama Siswa');
+        const tahunIdx = getColIndex('TAHUN AJARAN', 'Tahun Ajaran');
+        const rombelIdx = getColIndex('ROMBEL', 'Rombel');
+
+        const res = allData.filter(r =>
+            namaIdx >= 0 &&
+            (r[namaIdx] || '').toLowerCase().includes(v) &&
+            (tahunIdx < 0 || r[tahunIdx] === y)
+        );
+
+        if (!res.length) {
+            s.innerHTML = `<div class="p-4 text-xs font-bold text-slate-400">Santri tidak ditemukan pada tahun ajaran ini.</div>`;
+        } else {
+            s.innerHTML = res.slice(0, 10).map(r => `
+                <div class="p-3.5 hover:bg-emerald-50 cursor-pointer border-b border-slate-100 flex items-center justify-between gap-2" onclick="showReportById(${r.globalIndex})">
+                    <span class="font-bold text-xs uppercase text-slate-800">${escapeHtml(r[namaIdx])}</span>
+                    <span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg">${escapeHtml(rombelIdx >= 0 ? r[rombelIdx] : '')}</span>
+                </div>`).join('');
+        }
+        s.classList.remove('hidden');
+    });
+
+    // Tutup dropdown saran jika klik di luar area pencarian
+    document.addEventListener('click', (e) => {
+        const input = document.getElementById('inputNama');
+        const sugg = document.getElementById('suggestions');
+        if (sugg && !sugg.contains(e.target) && e.target !== input) {
+            sugg.classList.add('hidden');
+        }
+    });
+
+    function showReportById(id) {
+        const r = allData.find(x => x.globalIndex === id);
+        if (!r) return;
+        document.getElementById('suggestions').classList.add('hidden');
+        document.getElementById('rankingModal').classList.add('hidden');
+        document.getElementById('statsModal').classList.add('hidden');
+        document.getElementById('legerModal').classList.add('hidden');
+        showReport(r);
+    }
+
+    window.addEventListener('resize', applyAutoFit);
+    window.addEventListener('load', () => {
+        updateOverrideBanner();
+        fetchData(false);
+    });
+</script>
+</body>
+</html>
